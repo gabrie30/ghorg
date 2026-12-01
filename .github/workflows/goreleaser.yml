@@ -50,7 +50,7 @@ jobs:
       - name: Sign release manifest
         id: sign
         continue-on-error: true
-        uses: jdx/packslip@b934a22ba187f1d3928441170b9413c5119360bf # v1.11.2
+        uses: jdx/packslip@9d5b1c469ba90d26b6dbd0a0162e84a95da524d5 # v1.11.5
         with:
           download: ghorg_*.tar.gz
           bin: ghorg
