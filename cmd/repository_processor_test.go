@@ -18,6 +18,7 @@ type ExtendedMockGitClient struct {
 	shouldReturnEmptyRepo       bool
 	shouldReturnDirtyStatus     bool
 	shouldReturnUnpushedCommits bool
+	unpushedRef                 string
 	preCommitCount              int
 	postCommitCount             int
 	currentBranch               string
@@ -74,7 +75,7 @@ func (g *ExtendedMockGitClient) ShortStatus(repo scm.Repo) (string, error) {
 }
 
 func (g *ExtendedMockGitClient) RevListCompare(repo scm.Repo, ref1 string, ref2 string) (string, error) {
-	if g.shouldReturnUnpushedCommits {
+	if g.shouldReturnUnpushedCommits || ref1 == g.unpushedRef {
 		return "abc123\ndef456", nil
 	}
 	return "", nil
@@ -843,6 +844,49 @@ func TestRepositoryProcessor_ProtectLocal_SkipsUnpushedCommits(t *testing.T) {
 		t.Errorf("Expected pulled count to be 0, got %d", stats.PulledCount)
 	}
 	// Should be counted as protected
+	if stats.ProtectedCount != 1 {
+		t.Errorf("Expected protected count to be 1, got %d", stats.ProtectedCount)
+	}
+}
+
+func TestRepositoryProcessor_ProtectLocal_SkipsUnpushedCommitsOnCloneBranch(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+	_ = os.Setenv("GHORG_PROTECT_LOCAL", "true")
+
+	dir, err := os.MkdirTemp("", "ghorg_test_protect_local_clone_branch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+
+	outputDirAbsolutePath = dir
+
+	repoDir := filepath.Join(dir, "test-repo")
+	err = os.MkdirAll(repoDir, 0755)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// On a clean feature branch, with unpushed commits on main
+	mockGit := NewExtendedMockGit()
+	mockGit.currentBranch = "feature"
+	mockGit.unpushedRef = "refs/heads/main"
+	processor := NewRepositoryProcessor(mockGit)
+
+	repo := scm.Repo{
+		Name:        "test-repo",
+		URL:         "https://github.com/org/test-repo",
+		CloneBranch: "main",
+		HostPath:    repoDir,
+	}
+
+	repoNameWithCollisions := make(map[string]bool)
+	processor.ProcessRepository(&repo, repoNameWithCollisions, false, "test-repo", 0)
+
+	stats := processor.GetStats()
+	if stats.PulledCount != 0 {
+		t.Errorf("Expected pulled count to be 0, got %d", stats.PulledCount)
+	}
 	if stats.ProtectedCount != 1 {
 		t.Errorf("Expected protected count to be 1, got %d", stats.ProtectedCount)
 	}
