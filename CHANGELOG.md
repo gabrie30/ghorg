@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 ### Deprecated
 ### Removed
 ### Fixed
+- `--protect-local` now skips repos with unpushed commits on the clone branch when another branch is checked out; the pull used to reset that branch to the remote and drop them
 ### Security
 
 ## [1.11.18] - 11/22/26

@@ -239,14 +239,17 @@ func (rp *RepositoryProcessor) hasLocalChanges(repo *scm.Repo) (bool, string, er
 	}
 
 	// Check for unpushed commits (commits ahead of remote)
+	// An error (e.g., no upstream) means we can't tell, which is not necessarily an error
 	commits, err := rp.git.RevListCompare(*repo, "HEAD", "@{u}")
-	if err != nil {
-		// If error occurs (e.g., no upstream), we can't determine unpushed commits
-		// This is not necessarily an error - repo may not have upstream tracking
-		return false, "", nil
-	}
-	if commits != "" {
+	if err == nil && commits != "" {
 		return true, "unpushed commits", nil
+	}
+
+	// The pull resets the clone branch to origin, so its unpushed commits count
+	// even when another branch is checked out
+	commits, err = rp.git.RevListCompare(*repo, "refs/heads/"+repo.CloneBranch, "origin/"+repo.CloneBranch)
+	if err == nil && commits != "" {
+		return true, "unpushed commits on " + repo.CloneBranch, nil
 	}
 
 	return false, "", nil
