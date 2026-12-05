@@ -1,22 +1,35 @@
 # ChatOps gate for running secret-dependent cloud integration tests on forked PRs.
 # Fork PRs cannot access repository secrets, so a maintainer with write/admin access
-# reviews the PR and comments "/ok-to-test" to run the full suite against the PR head.
+# reviews the PR and either comments "/ok-to-test" or adds the "/ok-to-test" label
+# to run the full suite against the PR head.
 #
 # Safety notes:
-#   - The commenter's permission is verified before anything is checked out.
-#   - The PR head SHA is resolved at authorization time and pinned, so commits
-#     pushed after the approval comment are NOT picked up by this run.
-#   - issue_comment runs attach to the default branch, so results are reported
+#   - The commenter's or labeler's permission is verified before anything is
+#     checked out. Triage users can add labels but are rejected by this check.
+#   - The PR head SHA is pinned at authorization time, so commits pushed after
+#     the approval are NOT picked up by this run. For labels, the SHA comes from
+#     the event payload (the head at the moment the label was added).
+#   - The label is removed once consumed, so it never implies approval of later
+#     commits. Add it again to re-run.
+#   - issue_comment and pull_request_target runs use the workflow file from the
+#     default branch, so a fork cannot alter this gate. Results are reported
 #     back to the PR as commit statuses on the pinned SHA.
 name: ChatOps PR Test Gate
 
 on:
   issue_comment:
     types: [created]
+  # pull_request_target (not pull_request) so fork PRs can access secrets.
+  # Only reached via the label gate in the authorize job.
+  pull_request_target:
+    types: [labeled]
 
-# One gated run per PR at a time; a repeat /ok-to-test cancels the older run
+# One gated run per PR at a time; a repeat /ok-to-test cancels the older run.
+# Every comment and every label on a PR starts a run of this workflow, even
+# when all its jobs are skipped. Unrelated events get a unique group so they
+# don't cancel an in-progress test run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.issue.number }}
+  group: ${{ github.workflow }}-${{ (contains(github.event.comment.body, '/ok-to-test') || github.event.label.name == '/ok-to-test') && format('pr-{0}', github.event.issue.number || github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: true
 
 # Permissions are scoped per job. The test jobs run untrusted fork code, so
@@ -25,14 +38,19 @@ permissions: {}
 
 jobs:
   authorize:
-    # Only run for comments on PRs that contain "/ok-to-test"
+    # Only run for PR comments that contain "/ok-to-test" or when the
+    # "/ok-to-test" label is added to a PR
     if: |
-      github.event.issue.pull_request != null &&
-      contains(github.event.comment.body, '/ok-to-test')
+      (github.event_name == 'issue_comment' &&
+        github.event.issue.pull_request != null &&
+        contains(github.event.comment.body, '/ok-to-test')) ||
+      (github.event_name == 'pull_request_target' &&
+        github.event.label.name == '/ok-to-test')
     runs-on: ubuntu-latest
     permissions:
-      # write on both scopes to react to the /ok-to-test comment; GitHub
-      # authorizes comment writes on PRs under pull-requests, not issues
+      # write on both scopes to react to the /ok-to-test comment and remove the
+      # /ok-to-test label; GitHub authorizes these writes on PRs under
+      # pull-requests, not issues
       pull-requests: write
       issues: write
       statuses: write
@@ -64,36 +82,61 @@ jobs:
         with:
           script: |
             const { owner, repo } = context.repo;
+            const isLabel = context.eventName === 'pull_request_target';
 
-            const { data: pr } = await github.rest.pulls.get({
-              owner,
-              repo,
-              pull_number: context.issue.number,
-            });
+            // Label events carry the head SHA at the moment the label was added.
+            // Comment events don't include it, so look up the current head.
+            let headSha;
+            if (isLabel) {
+              headSha = context.payload.pull_request.head.sha;
+            } else {
+              const { data: pr } = await github.rest.pulls.get({
+                owner,
+                repo,
+                pull_number: context.issue.number,
+              });
+              headSha = pr.head.sha;
+            }
 
-            core.setOutput('head_sha', pr.head.sha);
-            console.log(`Pinned PR #${context.issue.number} head to ${pr.head.sha}`);
+            core.setOutput('head_sha', headSha);
+            console.log(`Pinned PR #${context.issue.number} head to ${headSha}`);
 
             await github.rest.repos.createCommitStatus({
               owner,
               repo,
-              sha: pr.head.sha,
+              sha: headSha,
               state: 'pending',
               context: 'chatops-pr-test-gate',
               description: `Tests triggered by ${context.actor}`,
               target_url: `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`,
             });
 
-            // Cosmetic only; never fail the gate if the reaction can't be added
-            try {
-              await github.rest.reactions.createForIssueComment({
-                owner,
-                repo,
-                comment_id: context.payload.comment.id,
-                content: 'rocket',
-              });
-            } catch (error) {
-              core.warning(`Could not add reaction to comment: ${error.message}`);
+            if (isLabel) {
+              // Consume the label so it can be added again to re-run, and so it
+              // never looks like approval of commits pushed after this run.
+              // Non-fatal; worst case the label must be removed by hand.
+              try {
+                await github.rest.issues.removeLabel({
+                  owner,
+                  repo,
+                  issue_number: context.issue.number,
+                  name: '/ok-to-test',
+                });
+              } catch (error) {
+                core.warning(`Could not remove /ok-to-test label: ${error.message}`);
+              }
+            } else {
+              // Cosmetic only; never fail the gate if the reaction can't be added
+              try {
+                await github.rest.reactions.createForIssueComment({
+                  owner,
+                  repo,
+                  comment_id: context.payload.comment.id,
+                  content: 'rocket',
+                });
+              } catch (error) {
+                core.warning(`Could not add reaction to comment: ${error.message}`);
+              }
             }
 
   build_and_test:

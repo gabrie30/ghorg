@@ -2,7 +2,7 @@
 #
 # Unit tests and build only. Cloud integration tests live in
 # cloud-integration-tests.yml (push trigger, same-repo branches) and
-# chatops-pr-test-gate.yml (/ok-to-test comment, fork PRs).
+# chatops-pr-test-gate.yml (/ok-to-test comment or label, fork PRs).
 name: Go
 on: pull_request
 # Cancel in-progress runs for older commits when a new commit is pushed

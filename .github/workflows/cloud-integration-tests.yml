@@ -2,7 +2,7 @@
 # Push events only fire for branches pushed to this repository, so forks never
 # trigger this workflow (no secrets are ever exposed to fork code here, and no
 # skipped checks appear on fork PRs). Fork PRs run these tests via the ChatOps
-# PR Test Gate workflow after a maintainer comments /ok-to-test.
+# PR Test Gate workflow after a maintainer comments or labels /ok-to-test.
 #
 # Runs attach to the commit SHA, so results show up in the checks of any PR
 # opened from the pushed branch.
