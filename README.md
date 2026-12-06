@@ -149,6 +149,12 @@ Note: ghorg will respect the `XDG_CONFIG_HOME` [environment variable](https://wi
 1. Update `GHORG_SCM_TYPE` to `gitlab` in your `ghorg/conf.yaml` or via cli flags
 1. See [examples/gitlab.md](https://github.com/gabrie30/ghorg/blob/master/examples/gitlab.md) on how to run
 
+GitGud and other GitLab-compatible hosts can be used with the same `gitlab` SCM backend by setting `--base-url`. For example, to clone a group from [GitGud](https://gitgud.io):
+
+```sh
+ghorg clone <group> --scm=gitlab --base-url=https://gitgud.io --token="$GHORG_GITLAB_TOKEN"
+```
+
 ### Gitea Setup
 
 1. Create [Access Token](https://docs.gitea.io/en-us/api-usage/) (Settings -> Applications -> Generate Token)
