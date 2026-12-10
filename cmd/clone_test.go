@@ -1749,3 +1749,45 @@ func TestSyncBoolFlagToEnv(t *testing.T) {
 		})
 	}
 }
+
+func TestPhorgeAllReposUsesHostnameAsOutputDir(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+
+	_ = os.Setenv("GHORG_SCM_TYPE", "phorge")
+	_ = os.Setenv("GHORG_SCM_BASE_URL", "https://phorge.example.com")
+	defer setOutputDirName([]string{""})
+	setOutputDirName([]string{"all-repos"})
+
+	expected := "phorge.example.com"
+	if outputDirName != expected {
+		t.Errorf("Wrong folder name for phorge all-repos, expected: %s, got: %s", expected, outputDirName)
+	}
+}
+
+func TestPhorgeProjectUsesHashtagAsOutputDir(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+
+	_ = os.Setenv("GHORG_SCM_TYPE", "phorge")
+	_ = os.Setenv("GHORG_SCM_BASE_URL", "https://phorge.example.com")
+	defer setOutputDirName([]string{""})
+	setOutputDirName([]string{"#Development"})
+
+	expected := "development"
+	if outputDirName != expected {
+		t.Errorf("Wrong folder name for a phorge project, expected: %s, got: %s", expected, outputDirName)
+	}
+}
+
+func TestAllReposIsNotSpecialOutsidePhorge(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+
+	_ = os.Setenv("GHORG_SCM_TYPE", "github")
+	_ = os.Setenv("GHORG_SCM_BASE_URL", "https://github.example.com")
+	defer setOutputDirName([]string{""})
+	setOutputDirName([]string{"all-repos"})
+
+	expected := "all-repos"
+	if outputDirName != expected {
+		t.Errorf("Wrong folder name for a github org named all-repos, expected: %s, got: %s", expected, outputDirName)
+	}
+}

@@ -35,6 +35,8 @@ Use ghorg to quickly clone all of an orgs, or users repos into a single director
   - [Install](https://github.com/gabrie30/ghorg#installation) | [Setup](https://github.com/gabrie30/ghorg#codeberg-setup)  | [Examples](https://github.com/gabrie30/ghorg/blob/master/examples/codeberg.md)
 - Sourcehut (Limited Features)
   - [Install](https://github.com/gabrie30/ghorg#installation) | [Setup](https://github.com/gabrie30/ghorg#sourcehut-setup)  | [Examples](https://github.com/gabrie30/ghorg/blob/master/examples/sourcehut.md)
+- Phorge (Self Hosted Only)
+  - [Install](https://github.com/gabrie30/ghorg#installation) | [Setup](https://github.com/gabrie30/ghorg#phorge-setup)  | [Examples](https://github.com/gabrie30/ghorg/blob/master/examples/phorge.md)
 
 > The terminology used in ghorg is that of GitHub, mainly orgs/repos. GitLab and BitBucket use different terminology. There is a handy chart thanks to GitLab that translates terminology [here](https://about.gitlab.com/images/blogimages/gitlab-terminology.png). Note, some features may be different for certain providers.
 
@@ -175,6 +177,19 @@ Note: ghorg will respect the `XDG_CONFIG_HOME` [environment variable](https://wi
 > **Note on usernames**: You can specify sourcehut usernames with or without the `~` prefix (e.g., both `ghorg clone username` and `ghorg clone ~username` work). Local folder paths will never include the `~` prefix to avoid shell expansion issues.
 
 > **For detailed examples, API limitations, and sourcehut-specific features, see [examples/sourcehut.md](https://github.com/gabrie30/ghorg/blob/master/examples/sourcehut.md)**
+
+### Phorge Setup
+
+[Phorge](https://phorge.it) is the community fork of Phabricator. Both serve the same API, so this setup should work for Phabricator too, but it has only been tested with Phorge.
+
+1. Create a Conduit API token in Phorge (Settings -> Conduit API Tokens -> Generate Token)
+1. Update `GHORG_PHORGE_TOKEN` in your `ghorg/conf.yaml` or use the (--token, -t) flag or place it in a file and add the path to `GHORG_PHORGE_TOKEN`.
+1. Update `GHORG_SCM_TYPE` to `phorge` and `GHORG_SCM_BASE_URL` to the URL of your instance in your `ghorg/conf.yaml` or via cli flags
+1. Ensure you have added an SSH key in Phorge and use `--protocol=ssh`, unless your instance serves repos over HTTP. The token is only used to list repos, Phorge does not accept it for cloning.
+
+> **Note on what gets cloned**: Phorge has no orgs and repos are not owned by users. Clone the repos tagged with a project using its hashtag, `ghorg clone <project_hashtag>`, or every repo using `ghorg clone all-repos`.
+
+> **For detailed examples and phorge-specific behavior, see [examples/phorge.md](https://github.com/gabrie30/ghorg/blob/master/examples/phorge.md)**
 
 ### Bitbucket Setup
 
@@ -329,6 +344,7 @@ Set `--include-scm-data` (or `GHORG_INCLUDE_SCM_DATA=true`) with `--repo-filter-
 - Wikis carry their parent repo's `scm_data`, so a hook can skip a repo and its wiki together. GitHub gists and GitLab snippets carry their own.
 - GitLab's `runners_token` is blanked.
 - Sourcehut only includes the fields ghorg queries: `id`, `name`, `visibility`, `owner`, and `HEAD`.
+- Phorge includes the `uris` and `projects` attachments of each repo, see [`diffusion.repository.search`](https://we.phorge.it/conduit/method/diffusion.repository.search/).
 - Bitbucket Cloud is not supported.
 - `scm_data` is dropped after the hook runs, so editing it has no effect.
 

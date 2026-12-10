@@ -478,6 +478,23 @@ GHORG_SOURCEHUT_TOKEN:
 # flag (--insecure-sourcehut-client)
 GHORG_INSECURE_SOURCEHUT_CLIENT: false
 
+# +-+-+-+-+-+-+ +-+-+-+-+-+-+-+-+
+# |P|H|O|R|G|E| |S|P|E|C|I|F|I|C|
+# +-+-+-+-+-+-+ +-+-+-+-+-+-+-+-+
+
+# Phorge (https://phorge.it) is self hosted only, GHORG_SCM_BASE_URL is required.
+# Clone the repos tagged with a project with `ghorg clone <project_hashtag>` or every repo with `ghorg clone all-repos`.
+
+# Add your Phorge Conduit API token
+# Settings -> Conduit API Tokens -> Generate Token
+# The token is only used to list repos. Cloning uses your SSH key (GHORG_CLONE_PROTOCOL: ssh), or your VCS password from a git credential helper.
+# flag (--token, -t) eg: --token=api-XXXXXXX or --token=~/path/to/file/containing/token
+GHORG_PHORGE_TOKEN:
+
+# Must be present if your phorge instance uses http
+# flag (--insecure-phorge-client)
+GHORG_INSECURE_PHORGE_CLIENT: false
+
 
 # +-+-+-+-+-+ +-+-+-+-+-+-+-+
 # |G|H|O|R|G| |R|E|C|L|O|N|E|
