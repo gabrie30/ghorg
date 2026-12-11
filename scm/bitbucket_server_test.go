@@ -159,6 +159,32 @@ func TestServerAuth(t *testing.T) {
 			tt.Errorf("expected Basic auth, got %v", auth)
 		}
 	})
+
+	t.Run("bearer takes precedence", func(tt *testing.T) {
+		var auth []string
+		srv := mockServerRepos(tt, 3, 25, 0, &auth)
+		defer srv.Close()
+		c := newServerClient(srv.URL)
+		c.oauthToken = "secret-pat"
+		if _, err := c.getServerProjectRepos("P"); err != nil {
+			tt.Fatal(err)
+		}
+		if len(auth) == 0 || auth[0] != "Bearer secret-pat" {
+			tt.Errorf("expected Bearer auth, got %v", auth)
+		}
+	})
+
+	t.Run("NewClient reads the oauth token for server", func(tt *testing.T) {
+		tt.Setenv("GHORG_SCM_BASE_URL", "https://bitbucket.example.com")
+		tt.Setenv("GHORG_BITBUCKET_OAUTH_TOKEN", "tok")
+		cl, err := Bitbucket{}.NewClient()
+		if err != nil {
+			tt.Fatal(err)
+		}
+		if b, ok := cl.(Bitbucket); !ok || !b.isServer || b.oauthToken != "tok" {
+			tt.Errorf("unexpected client %+v", cl)
+		}
+	})
 }
 
 func TestServerErrorDoesNotLeakCredentials(t *testing.T) {
@@ -167,7 +193,7 @@ func TestServerErrorDoesNotLeakCredentials(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := newServerClient(srv.URL)
-	c.password = "secret-pat"
+	c.oauthToken = "secret-pat"
 	_, err := c.getServerProjectRepos("P")
 	if err == nil {
 		t.Fatal("expected error")
