@@ -44,6 +44,12 @@ func TestRepositoryFilter_FilterByRegexMatch(t *testing.T) {
 			},
 		},
 		{
+			name:          "includes zero-width matches",
+			regex:         `\b$`,
+			repos:         []scm.Repo{{Name: "repo-one"}, {Name: "repo-two-"}},
+			expectedRepos: []scm.Repo{{Name: "repo-one"}},
+		},
+		{
 			name:          "no matches",
 			regex:         "^nonexistent",
 			repos:         []scm.Repo{{Name: "repo1"}, {Name: "repo2"}},
@@ -102,6 +108,12 @@ func TestRepositoryFilter_FilterByExcludeRegexMatch(t *testing.T) {
 			expectedRepos: []scm.Repo{
 				{Name: "core-lib"},
 			},
+		},
+		{
+			name:          "excludes zero-width matches",
+			regex:         `\b$`,
+			repos:         []scm.Repo{{Name: "repo-one"}, {Name: "repo-two-"}},
+			expectedRepos: []scm.Repo{{Name: "repo-two-"}},
 		},
 		{
 			name:          "no exclusions",
