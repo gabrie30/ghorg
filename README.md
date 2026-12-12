@@ -4,9 +4,9 @@
 
 Pronounced [gore-guh]; similar to [gorge](https://www.dictionary.com/browse/gorge). You can use ghorg to gorge on orgs.
 
-Use ghorg to quickly clone all of an orgs, or users repos into a single directory. This can be useful in many situations including
+Use ghorg to quickly clone all of an org's or user's repos into a single directory. This can be useful in many situations including
 
-1. Searching an orgs/users codebase with ack, silver searcher, grep etc..
+1. Searching an org's or user's codebase with ack, silver searcher, grep, etc.
 1. Bash scripting
 1. Creating backups
 1. Onboarding new team members (cloning all team repos)
@@ -14,7 +14,7 @@ Use ghorg to quickly clone all of an orgs, or users repos into a single director
 
 > With default configuration ghorg performs two actions.
 > 1. Will clone a repo if its not inside the clone directory.
-> 2. If repo does exists locally in the clone directory it will perform a git pull and git clean on the repo.
+> 2. If repo does exist locally in the clone directory it will perform a git pull and git clean on the repo.
 
 > So when running ghorg a second time on the same org/user, all local changes in the cloned directory by default will be overwritten by what's on GitHub. If you want to work out of this directory, make sure you either rename the directory or set the `--no-clean` flag on all future clones to prevent losing your changes locally.
 
@@ -52,7 +52,7 @@ Use ghorg to quickly clone all of an orgs, or users repos into a single director
 
 ## Installation
 
-There are a installation methods available, please choose the one that suits your fancy:
+There are several installation methods available, please choose the one that suits your fancy:
 - [Prebuilt Binaries](#prebuilt-binaries)
 - [Homebrew](#homebrew)
 - [Mise](#mise)
@@ -76,7 +76,7 @@ See [latest release](https://github.com/gabrie30/ghorg/releases/latest) to downl
 - Windows
 - Linux
 
-If you don't know which to choose its likely going to be the x86_64 version for your operating system.
+If you don't know which to choose it's likely going to be the x86_64 version for your operating system.
 
 ### Homebrew
 
@@ -119,7 +119,7 @@ curl https://raw.githubusercontent.com/gabrie30/ghorg/master/sample-conf.yaml > 
 vi $HOME/.config/ghorg/conf.yaml # To update your configuration
 ```
 
-If no configuration file is found ghorg will use its defaults and try to clone a GitHub Org, however an api token is always required.
+If no configuration file is found ghorg will use its defaults and try to clone a GitHub Org, however, an API token is always required.
 
 You can have multiple configuration files which is useful if you clone from multiple SCM providers with different tokens and settings. Alternative configuration files can only be referenced as a command-line flag `--config`.
 
@@ -129,7 +129,7 @@ Note: ghorg will respect the `XDG_CONFIG_HOME` [environment variable](https://wi
 
 ## SCM Provider Setup
 
-> Note: if you are running into issues, read the troubleshooting and known issues section below
+> Note: if you are running into issues, read the troubleshooting section below
 
 ### GitHub Setup
 1. Create [Personal Access Token](https://help.github.com/en/github/authenticating-to-github/creating-a-personal-access-token-for-the-command-line) with all `repo` scopes. Update `GHORG_GITHUB_TOKEN` in your `ghorg/conf.yaml` or as a cli flag or place it in a file and add the path to `GHORG_GITHUB_TOKEN`. If your org has Saml SSO in front you will need to give your token those permissions as well, see [this doc](https://docs.github.com/en/github/authenticating-to-github/authenticating-with-saml-single-sign-on/authorizing-a-personal-access-token-for-use-with-saml-single-sign-on).
@@ -140,7 +140,7 @@ Note: ghorg will respect the `XDG_CONFIG_HOME` [environment variable](https://wi
 
 1. [Create a GitHub App](https://docs.github.com/en/apps/creating-github-apps/setting-up-a-github-app/creating-a-github-app) in your Organization. You only need to fill out the required fields. Make sure to give Repository Permissions ->  contents -> read only permissions
 1. Install the GitHub App into your Organization
-1. Generate a a private key from the GitHub App, set the location of the key to `GHORG_GITHUB_APP_PEM_PATH`
+1. Generate a private key from the GitHub App, set the location of the key to `GHORG_GITHUB_APP_PEM_PATH`
 1. Locate the GitHub App ID from the GitHub App, set the value to `GHORG_GITHUB_APP_ID`
 1. Locate the GitHub Installation ID from the URL of the GitHub app, set the value to `GHORG_GITHUB_APP_INSTALLATION_ID`. NOTE: you will need to use the actual GitHub url to get this ID, go to your GitHub Organization Settings Page -> Third Party Access -> GitHub Apps -> Configure -> Get ID from URL
 
@@ -266,7 +266,7 @@ $ ghorg ls someorg | xargs -I %s mv %s bar/
         ├── ...
     ```
 
-1. If you want to change the name of the directory the repos get cloned into, set the `GHORG_OUTPUT_DIR` in your ghorg conf or set the `--output-dir` flag. For example to clone only the repos starting with `sig-` from the kubernetes org into a direcotry called `kubernetes-sig-only`. You would run the following command.
+1. If you want to change the name of the directory the repos get cloned into, set the `GHORG_OUTPUT_DIR` in your ghorg conf or set the `--output-dir` flag. For example to clone only the repos starting with `sig-` from the kubernetes org into a directory called `kubernetes-sig-only`. You would run the following command.
 
     ```
     $ ghorg clone kubernetes --match-regex=^sig- --output-dir=kubernetes-sig-only
@@ -352,7 +352,7 @@ See [examples/hooks](examples/hooks) for complete bash and python hooks, includi
 
 ## Creating Backups
 
-When taking backups the notable flags are `--backup`, `--clone-wiki`, and `--include-submodules`. The `--backup` flag will clone the repo with [git clone --mirror](https://www.git-scm.com/docs/git-clone#Documentation/git-clone.txt---mirror). The `--clone-wiki` flag will include any wiki pages the repo has. If you want to include any submodules you will need `--include-submodules`. Lastly, if you want to exclude any binary files use the the flag `--git-filter=blob:none` to prevent them from being cloned.
+When taking backups the notable flags are `--backup`, `--clone-wiki`, and `--include-submodules`. The `--backup` flag will clone the repo with [git clone --mirror](https://www.git-scm.com/docs/git-clone#Documentation/git-clone.txt---mirror). The `--clone-wiki` flag will include any wiki pages the repo has. If you want to include any submodules you will need `--include-submodules`. Lastly, if you want to exclude any binary files use the `--git-filter=blob:none` flag to prevent them from being cloned.
 
 ```
 ghorg clone kubernetes --backup --clone-wiki --include-submodules
@@ -495,7 +495,7 @@ The exit code is `0` when no repo failed and `1` when any repo failed. Skipped r
 
 ## Using Docker
 
-The provided images are built for both `amd64` and `arm64` architectures and are available solely on Github Container Registry [ghcr.io](https://github.com/gabrie30/ghorg/pkgs/container/ghorg).
+The provided images are built for both `amd64` and `arm64` architectures and are available solely on GitHub Container Registry [ghcr.io](https://github.com/gabrie30/ghorg/pkgs/container/ghorg).
 
 ```shell
 # Should print help message
@@ -520,7 +520,7 @@ GHORG_RECLONE_PATH=/config/reclone.yaml
 GHORG_ABSOLUTE_PATH_TO_CLONE_TO=/data
 ```
 
-These can be overriden, if necessary, by including the `-e` flag to the docker run comand, e.g. `-e GHORG_GITHUB_TOKEN=bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2`.
+These can be overridden, if necessary, by including the `-e` flag to the docker run command, e.g. `-e GHORG_GITHUB_TOKEN=bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2`.
 
 ### Persisting Data on the Host
 
@@ -594,10 +594,10 @@ ghorg can profile its own clone runs with pprof (`--pprof`) and runtime executio
 - If your GitHub org is behind SSO, you will need to authorize your token, see [here](https://docs.github.com/en/github/authenticating-to-github/authorizing-a-personal-access-token-for-use-with-saml-single-sign-on)
 - If your GitHub Personal Access Token is only finding public repos, give your token all the repos permissions
 - Make sure your `$ git --version` is >= 2.19.0
-- Check for other software, such as anti-malware, that could interfere with ghorgs ability to create large number of connections, see [issue 132](https://github.com/gabrie30/ghorg/issues/132#issuecomment-889357960). You can also lower the concurrency with `--concurrency=n` default is 25.
-- To debug yourself you can call ghorg with the GHORG_DEBUG=true env e.g `GHORG_DEBUG=true ghorg clone kubernetes`. Note, when this env is set concurrency is set to a value of 1 and will expose the api key used to stdout.
-- If you've gotten this far and still have an issue feel free to raise an issue
-- If you’re cloning using https, but you have submodules which are configured to use ssh, you can force git to pull these submodules as well via https by running these commands before running ghorg:
+- Check for other software, such as anti-malware, that could interfere with ghorg's ability to create large number of connections, see [issue 132](https://github.com/gabrie30/ghorg/issues/132#issuecomment-889357960). You can also lower the concurrency with `--concurrency=n` default is 25.
+- To debug yourself you can call ghorg with the GHORG_DEBUG=true env e.g `GHORG_DEBUG=true ghorg clone kubernetes`. Note, when this env is set concurrency is set to a value of 1 and will expose the API key used to stdout.
+- If you've gotten this far and still have an issue, feel free to raise an issue
+- If you’re cloning using HTTPS, but you have submodules which are configured to use ssh, you can force git to pull these submodules as well via https by running these commands before running ghorg:
   ```
   git config --global url."https://github.com/".insteadOf git@github.com:
   git config --global credential.https://github.com/.helper '! f() { echo username=x-access-token; echo password=$GHORG_GITHUB_TOKEN; };f'
