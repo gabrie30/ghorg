@@ -46,6 +46,37 @@ func TestGitlabFilter_SCMData(t *testing.T) {
 	}
 }
 
+func TestGitlabFilter_GroupRegexZeroWidthMatch(t *testing.T) {
+	projects := []*gitlab.Project{
+		{ID: 1, Name: "repo-one", PathWithNamespace: "group/repo-one"},
+		{ID: 2, Name: "repo-two-", PathWithNamespace: "group/repo-two-"},
+	}
+
+	testCases := []struct {
+		name     string
+		envVar   string
+		expected string
+	}{
+		{name: "match regex includes zero-width matches", envVar: "GHORG_GITLAB_GROUP_MATCH_REGEX", expected: "repo-one"},
+		{name: "exclude regex excludes zero-width matches", envVar: "GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX", expected: "repo-two-"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(tc.envVar, `\b$`)
+
+			repos := Gitlab{}.filter("group", projects)
+			if len(repos) != 1 || repos[0].Name != tc.expected {
+				names := []string{}
+				for _, r := range repos {
+					names = append(names, r.Name)
+				}
+				t.Errorf("Expected only %q, got %v", tc.expected, names)
+			}
+		})
+	}
+}
+
 func TestGitlabGetSnippets_SCMData(t *testing.T) {
 	mux := http.NewServeMux()
 	server := httptest.NewServer(mux)
@@ -135,6 +166,12 @@ func TestFilterGitlabGroupByMatchRegex(t *testing.T) {
 			groups:         []string{"my-org/subgroup-a", "my-org/subgroup-b", "other-org/group-c"},
 			expectedGroups: []string{"my-org/subgroup-a", "my-org/subgroup-b"},
 		},
+		{
+			name:           "includes zero-width matches",
+			regex:          `\b$`,
+			groups:         []string{"group-one", "group-two-"},
+			expectedGroups: []string{"group-one"},
+		},
 	}
 
 	for _, tc := range testCases {
@@ -190,6 +227,12 @@ func TestFilterGitlabGroupByExcludeMatchRegex(t *testing.T) {
 			regex:          "anything",
 			groups:         []string{},
 			expectedGroups: []string{},
+		},
+		{
+			name:           "excludes zero-width matches",
+			regex:          `\b$`,
+			groups:         []string{"group-one", "group-two-"},
+			expectedGroups: []string{"group-two-"},
 		},
 	}
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 
@@ -29,6 +30,8 @@ type Bitbucket struct {
 	httpClient *http.Client
 	username   string
 	password   string
+	// oauthToken is a Bearer token (e.g. a Bitbucket Server personal access token). Takes precedence over username/password.
+	oauthToken string
 	// Fields for Bitbucket Cloud API Token support
 	// When using API tokens, git operations use x-bitbucket-api-token-auth as the username
 	useAPIToken bool
@@ -110,6 +113,7 @@ func (Bitbucket) NewClient() (Client, error) {
 			httpClient: httpClient,
 			username:   user,
 			password:   password,
+			oauthToken: oAuth,
 		}, nil
 	}
 
@@ -179,25 +183,68 @@ func (r *ServerRepository) UnmarshalJSON(data []byte) error {
 }
 
 type ServerProjectResponse struct {
-	Values     []ServerRepository `json:"values"`
-	Size       int                `json:"size"`
-	IsLastPage bool               `json:"isLastPage"`
-	Start      int                `json:"start"`
+	Values        []ServerRepository `json:"values"`
+	Size          int                `json:"size"`
+	IsLastPage    bool               `json:"isLastPage"`
+	Start         int                `json:"start"`
+	NextPageStart *int               `json:"nextPageStart"`
 }
 
-// getServerProjectRepos gets repositories from a Bitbucket Server project with parallel pagination
-func (c Bitbucket) getServerProjectRepos(projectKey string) ([]Repo, error) {
-	apiURL := strings.TrimSuffix(c.serverURL, "/") + fmt.Sprintf("/rest/api/1.0/projects/%s/repos", projectKey)
-	limit := 25
+// serverPageLimit is the page size requested from Bitbucket Server. The server may enforce a smaller maximum
+// (page.max.repositories, 1000 by default), so pagination never assumes this value was honored.
+const serverPageLimit = 1000
 
-	// Fetch first page to discover total size
-	url := fmt.Sprintf("%s?start=0&limit=%d", apiURL, limit)
-	req, err := http.NewRequest("GET", url, nil)
+// getServerProjectRepos gets repositories from a Bitbucket Server project
+func (c Bitbucket) getServerProjectRepos(projectKey string) ([]Repo, error) {
+	apiURL := strings.TrimSuffix(c.serverURL, "/") + fmt.Sprintf("/rest/api/1.0/projects/%s/repos", url.PathEscape(projectKey))
+	repos, err := c.fetchAllServerRepos(apiURL)
+	if err != nil {
+		return nil, err
+	}
+	return c.filterServerRepos(repos), nil
+}
+
+// getServerUserRepos gets repositories visible to the user
+func (c Bitbucket) getServerUserRepos(username string) ([]Repo, error) {
+	apiURL := strings.TrimSuffix(c.serverURL, "/") + "/rest/api/1.0/repos"
+	repos, err := c.fetchAllServerRepos(apiURL)
+	if err != nil {
+		return nil, err
+	}
+	return c.filterServerRepos(repos), nil
+}
+
+// fetchAllServerRepos follows Bitbucket Server's paged API until isLastPage is true. The response's size field is
+// the number of values on the current page, not a total, and nextPageStart is the only reliable offset for the next
+// page, so both are taken from the server instead of being computed.
+func (c Bitbucket) fetchAllServerRepos(apiURL string) ([]ServerRepository, error) {
+	var all []ServerRepository
+	start := 0
+
+	for {
+		page, err := c.fetchServerPage(apiURL, start)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, page.Values...)
+
+		if page.IsLastPage {
+			return all, nil
+		}
+		// Guard against a malformed response that would loop forever
+		if page.NextPageStart == nil || *page.NextPageStart <= start {
+			return nil, fmt.Errorf("bitbucket server returned an invalid nextPageStart after start=%d", start)
+		}
+		start = *page.NextPageStart
+	}
+}
+
+func (c Bitbucket) fetchServerPage(apiURL string, start int) (*ServerProjectResponse, error) {
+	req, err := http.NewRequest("GET", fmt.Sprintf("%s?start=%d&limit=%d", apiURL, start, serverPageLimit), nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %v", err)
 	}
-
-	req.SetBasicAuth(c.username, c.password)
+	c.setServerAuth(req)
 	req.Header.Set("Accept", "application/json")
 
 	resp, err := c.httpClient.Do(req)
@@ -208,63 +255,23 @@ func (c Bitbucket) getServerProjectRepos(projectKey string) ([]Repo, error) {
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
-		colorlog.PrintError(fmt.Sprintf("API request failed with status %d: %s", resp.StatusCode, string(body)))
 		return nil, fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
 	}
 
-	var response ServerProjectResponse
-	if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
+	var page ServerProjectResponse
+	if err := json.NewDecoder(resp.Body).Decode(&page); err != nil {
 		return nil, fmt.Errorf("failed to decode API response: %v", err)
 	}
-
-	// If only one page, return immediately
-	if response.IsLastPage {
-		return c.filterServerRepos(response.Values), nil
-	}
-
-	// Multiple pages - fetch remaining pages in parallel
-	return c.fetchServerProjectReposParallel(projectKey, response.Values, response.Size, limit)
+	return &page, nil
 }
 
-// getServerUserRepos gets repositories for a specific user (personal repositories) with parallel pagination
-func (c Bitbucket) getServerUserRepos(username string) ([]Repo, error) {
-	// For Bitbucket Server, user repos are typically in projects prefixed with ~username
-	apiURL := strings.TrimSuffix(c.serverURL, "/") + "/rest/api/1.0/repos"
-	limit := 25
-
-	// Fetch first page to discover total size
-	url := fmt.Sprintf("%s?start=0&limit=%d", apiURL, limit)
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return nil, err
+// setServerAuth authenticates a Bitbucket Server API request
+func (c Bitbucket) setServerAuth(req *http.Request) {
+	if c.oauthToken != "" {
+		req.Header.Set("Authorization", "Bearer "+c.oauthToken)
+		return
 	}
-
 	req.SetBasicAuth(c.username, c.password)
-	req.Header.Set("Accept", "application/json")
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("API request failed with status %d: %s", resp.StatusCode, string(body))
-	}
-
-	var response ServerProjectResponse
-	if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
-		return nil, err
-	}
-
-	// If only one page, return immediately
-	if response.IsLastPage {
-		return c.filterServerRepos(response.Values), nil
-	}
-
-	// Multiple pages - fetch remaining pages in parallel
-	return c.fetchServerUserReposParallel(username, response.Values, response.Size, limit)
 }
 
 // filterServerRepos converts Bitbucket Server repo format to ghorg Repo format

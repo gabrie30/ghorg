@@ -540,7 +540,7 @@ func (c Gitlab) filter(group string, ps []*gitlab.Project) []Repo {
 		if os.Getenv("GHORG_GITLAB_GROUP_MATCH_REGEX") != "" {
 			regex := os.Getenv("GHORG_GITLAB_GROUP_MATCH_REGEX")
 			re := regexp.MustCompile(regex)
-			if re.FindString(p.PathWithNamespace) == "" {
+			if !re.MatchString(p.PathWithNamespace) {
 				continue // Skip this repository as it does not match the include pattern
 			}
 		}
@@ -549,7 +549,7 @@ func (c Gitlab) filter(group string, ps []*gitlab.Project) []Repo {
 		if os.Getenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX") != "" {
 			regex := os.Getenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX")
 			re := regexp.MustCompile(regex)
-			if re.FindString(p.PathWithNamespace) != "" {
+			if re.MatchString(p.PathWithNamespace) {
 				continue // Skip this repository as it matches the exclude pattern
 			}
 		}
@@ -621,16 +621,10 @@ func (c Gitlab) filter(group string, ps []*gitlab.Project) []Repo {
 func filterGitlabGroupByExcludeMatchRegex(groups []string) []string {
 	filteredGroups := []string{}
 	regex := fmt.Sprint(os.Getenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX"))
+	re := regexp.MustCompile(regex)
 
 	for i, grp := range groups {
-		exclude := false
-		re := regexp.MustCompile(regex)
-		match := re.FindString(grp)
-		if match != "" {
-			exclude = true
-		}
-
-		if !exclude {
+		if !re.MatchString(grp) {
 			filteredGroups = append(filteredGroups, groups[i])
 		}
 	}
@@ -644,7 +638,7 @@ func filterGitlabGroupByMatchRegex(groups []string) []string {
 	re := regexp.MustCompile(regex)
 
 	for i, grp := range groups {
-		if re.FindString(grp) != "" {
+		if re.MatchString(grp) {
 			filteredGroups = append(filteredGroups, groups[i])
 		}
 	}
