@@ -74,7 +74,7 @@ func (rf *RepositoryFilter) FilterByRegexMatch(repos []scm.Repo) []scm.Repo {
 	re := regexp.MustCompile(regex)
 
 	for _, repo := range repos {
-		if re.FindString(repo.Name) != "" {
+		if re.MatchString(repo.Name) {
 			filteredRepos = append(filteredRepos, repo)
 		}
 	}
@@ -93,7 +93,7 @@ func (rf *RepositoryFilter) FilterByExcludeRegexMatch(repos []scm.Repo) []scm.Re
 	re := regexp.MustCompile(regex)
 
 	for _, repo := range repos {
-		if re.FindString(repo.Name) == "" {
+		if !re.MatchString(repo.Name) {
 			filteredRepos = append(filteredRepos, repo)
 		}
 	}
