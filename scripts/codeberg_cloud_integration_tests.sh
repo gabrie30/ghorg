@@ -34,6 +34,16 @@ count_repos() {
     find "$1" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' '
 }
 
+# Codeberg rejects every clone (git exit 128) once a CI runner has cloned the
+# same repos several times within a few seconds, so pause between ghorg runs.
+# Override the length with CODEBERG_TEST_PAUSE_SECONDS.
+PAUSE_SECONDS=${CODEBERG_TEST_PAUSE_SECONDS:-10}
+
+# pause - wait between ghorg runs so Codeberg does not reject the clones
+pause() {
+    sleep "$PAUSE_SECONDS"
+}
+
 # Test 1: Clone an org with no config file (base URL defaults to codeberg.org)
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN
 
@@ -55,6 +65,7 @@ else
 fi
 
 # Test 3: Clone with preserve-scm-hostname
+pause
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --preserve-scm-hostname
 
 if [ -d "$HOME/ghorg/codeberg.org/$CODEBERG_ORG" ]
@@ -66,6 +77,7 @@ else
 fi
 
 # Test 4: Clone to a specific path with output-dir
+pause
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --path=/tmp --output-dir=testing_codeberg_output
 
 if [ -d "/tmp/testing_codeberg_output" ]
@@ -77,6 +89,7 @@ else
 fi
 
 # Test 5: Clone with an explicit base-url pointing at codeberg.org
+pause
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --base-url=https://codeberg.org --path=/tmp --output-dir=testing_codeberg_baseurl
 
 if [ -d "/tmp/testing_codeberg_baseurl" ]
@@ -88,6 +101,7 @@ else
 fi
 
 # Test 6: Clone with match-regex filter, only frontend-app should match
+pause
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --match-regex="^frontend" --path=/tmp --output-dir=testing_codeberg_regex
 
 if [ -d "/tmp/testing_codeberg_regex/frontend-app" ] && [ "$(count_repos /tmp/testing_codeberg_regex)" -eq 1 ]
@@ -99,6 +113,7 @@ else
 fi
 
 # Test 7: Skip archived repos, archived-app should be excluded
+pause
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --skip-archived --path=/tmp --output-dir=testing_codeberg_skip_archived
 
 if [ ! -d "/tmp/testing_codeberg_skip_archived/archived-app" ] && [ "$(count_repos /tmp/testing_codeberg_skip_archived)" -eq "$((TOTAL_REPOS - 1))" ]
@@ -110,6 +125,7 @@ else
 fi
 
 # Test 8: Skip forks, forked-app should be excluded
+pause
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --skip-forks --path=/tmp --output-dir=testing_codeberg_skip_forks
 
 if [ ! -d "/tmp/testing_codeberg_skip_forks/forked-app" ] && [ "$(count_repos /tmp/testing_codeberg_skip_forks)" -eq "$((TOTAL_REPOS - 1))" ]
@@ -121,6 +137,7 @@ else
 fi
 
 # Test 9: Filter by topic, only frontend-app and backend-app have topic ghorgtest
+pause
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --topics=ghorgtest --path=/tmp --output-dir=testing_codeberg_topics
 
 if [ -d "/tmp/testing_codeberg_topics/frontend-app" ] && [ -d "/tmp/testing_codeberg_topics/backend-app" ] && [ "$(count_repos /tmp/testing_codeberg_topics)" -eq 2 ]
@@ -132,6 +149,7 @@ else
 fi
 
 # Test 10: Clone wikis, wiki-app has a wiki enabled
+pause
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --clone-wiki --path=/tmp --output-dir=testing_codeberg_wiki
 
 if [ -d "/tmp/testing_codeberg_wiki/wiki-app.wiki" ]
@@ -144,6 +162,7 @@ fi
 
 # Test 10b: Re-clone with wikis, exercises the pull path of an existing wiki
 # clone. Regression test for wikis on a main (not master) default branch.
+pause
 if GHORG_EXIT_CODE_ON_CLONE_INFOS=1 GHORG_EXIT_CODE_ON_CLONE_ISSUES=1 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --clone-wiki --path=/tmp --output-dir=testing_codeberg_wiki
 then
     echo "Pass: codeberg org re-clone with wikis (pull path)"
@@ -160,6 +179,7 @@ sed "s/GHORG_OUTPUT_DIR:/GHORG_OUTPUT_DIR: testing_codeberg_conf/g" $HOME/.confi
 mv $HOME/.config/ghorg/conf.yaml $HOME/.config/ghorg/conf-bak.yaml && \
 mv updated_conf.yaml $HOME/.config/ghorg/conf.yaml
 
+pause
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN
 
 if [ -d "$HOME/ghorg/testing_codeberg_conf" ]
@@ -174,6 +194,7 @@ fi
 mv $HOME/.config/ghorg/conf-bak.yaml $HOME/.config/ghorg/conf.yaml
 
 # Test 12: Clone with alternative config file path
+pause
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --config=$PWD/scripts/testing_confs/alternative_clone_path_conf.yaml
 
 if [ -d "/tmp/path_from_configuration_file" ]
@@ -185,6 +206,7 @@ else
 fi
 
 # Test 13: Prune test with preserve-scm-hostname
+pause
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --preserve-scm-hostname --prune-untouched --prune-untouched-no-confirm
 
 if [ -d "$HOME/ghorg/codeberg.org/$CODEBERG_ORG" ]
