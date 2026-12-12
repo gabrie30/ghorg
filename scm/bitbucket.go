@@ -30,6 +30,8 @@ type Bitbucket struct {
 	httpClient *http.Client
 	username   string
 	password   string
+	// oauthToken is a Bearer token (e.g. a Bitbucket Server personal access token). Takes precedence over username/password.
+	oauthToken string
 	// Fields for Bitbucket Cloud API Token support
 	// When using API tokens, git operations use x-bitbucket-api-token-auth as the username
 	useAPIToken bool
@@ -111,6 +113,7 @@ func (Bitbucket) NewClient() (Client, error) {
 			httpClient: httpClient,
 			username:   user,
 			password:   password,
+			oauthToken: oAuth,
 		}, nil
 	}
 
@@ -264,6 +267,10 @@ func (c Bitbucket) fetchServerPage(apiURL string, start int) (*ServerProjectResp
 
 // setServerAuth authenticates a Bitbucket Server API request
 func (c Bitbucket) setServerAuth(req *http.Request) {
+	if c.oauthToken != "" {
+		req.Header.Set("Authorization", "Bearer "+c.oauthToken)
+		return
+	}
 	req.SetBasicAuth(c.username, c.password)
 }
 
