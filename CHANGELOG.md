@@ -5,11 +5,16 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
 ## [1.11.19] - unreleased
 ### Added
+- Bearer token authentication for bitbucket; thanks @hakan42
+- Phorge as an SCM provider; thanks @holmboe
 ### Changed
 ### Deprecated
 ### Removed
 ### Fixed
-- `--protect-local` now skips repos with unpushed commits on the clone branch when another branch is checked out; the pull used to reset that branch to the remote and drop them
+- `--protect-local` now skips repos with unpushed commits on the clone branch when another branch is checked out; the pull used to reset that branch to the remote and drop them; thanks @jayhemnani9910
+- Bitbucket pagination; thanks @hakan42
+- Regex filters that match by empty string; thanks @Branson404
+
 ### Security
 
 ## [1.11.18] - 11/22/26
