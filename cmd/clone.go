@@ -298,6 +298,7 @@ func cloneFunc(cmd *cobra.Command, argz []string) {
 	syncBoolFlagToEnv(cmd, "insecure-codeberg-client", "GHORG_INSECURE_CODEBERG_CLIENT")
 	syncBoolFlagToEnv(cmd, "insecure-bitbucket-client", "GHORG_INSECURE_BITBUCKET_CLIENT")
 	syncBoolFlagToEnv(cmd, "insecure-sourcehut-client", "GHORG_INSECURE_SOURCEHUT_CLIENT")
+	syncBoolFlagToEnv(cmd, "insecure-phorge-client", "GHORG_INSECURE_PHORGE_CLIENT")
 	syncBoolFlagToEnv(cmd, "skip-forks", "GHORG_SKIP_FORKS")
 	syncBoolFlagToEnv(cmd, "quiet", "GHORG_QUIET")
 	syncBoolFlagToEnv(cmd, "no-token", "GHORG_NO_TOKEN")
@@ -365,6 +366,8 @@ func cloneFunc(cmd *cobra.Command, argz []string) {
 			_ = os.Setenv("GHORG_CODEBERG_TOKEN", token)
 		} else if os.Getenv("GHORG_SCM_TYPE") == "sourcehut" {
 			_ = os.Setenv("GHORG_SOURCEHUT_TOKEN", token)
+		} else if os.Getenv("GHORG_SCM_TYPE") == "phorge" {
+			_ = os.Setenv("GHORG_PHORGE_TOKEN", token)
 		}
 	}
 	err := configs.VerifyTokenSet()
@@ -533,6 +536,9 @@ func initialRepoSlug(repo scm.Repo) string {
 	if os.Getenv("GHORG_SCM_TYPE") == "sourcehut" {
 		// The URL handling in getAppNameFromURL makes strong presumptions that the URL will end in an
 		// extension like '.git', but this is not the case for sourcehut (and possibly other forges).
+		repoSlug = repo.Name
+	} else if os.Getenv("GHORG_SCM_TYPE") == "phorge" {
+		// The name is not always the one in the clone URL, repos sharing a name get their monogram appended.
 		repoSlug = repo.Name
 	} else if repo.IsGitHubGist {
 		// Gist folder names are pre-computed in filterGists from the primary filename
@@ -1578,9 +1584,23 @@ func setOutputDirName(argz []string) {
 		outputDirName = strings.TrimPrefix(outputDirName, "~")
 	}
 
+	// Phorge users write a project's hashtag as #development, the # is not part of it
+	if os.Getenv("GHORG_SCM_TYPE") == "phorge" {
+		outputDirName = strings.TrimPrefix(outputDirName, "#")
+	}
+
 	if os.Getenv("GHORG_PRESERVE_SCM_HOSTNAME") != "true" {
 		// If all-group is used set the parent folder to the name of the baseurl
 		if argz[0] == "all-groups" && os.Getenv("GHORG_SCM_BASE_URL") != "" {
+			u, err := url.Parse(os.Getenv("GHORG_SCM_BASE_URL"))
+			if err != nil {
+				colorlog.PrintError(fmt.Sprintf("Error parsing GHORG_SCM_BASE_URL, clone may be affected, error: %v", err))
+			}
+			outputDirName = u.Hostname()
+		}
+
+		// Phorge's counterpart of all-groups
+		if os.Getenv("GHORG_SCM_TYPE") == "phorge" && argz[0] == scm.PhorgeAllReposTarget && os.Getenv("GHORG_SCM_BASE_URL") != "" {
 			u, err := url.Parse(os.Getenv("GHORG_SCM_BASE_URL"))
 			if err != nil {
 				colorlog.PrintError(fmt.Sprintf("Error parsing GHORG_SCM_BASE_URL, clone may be affected, error: %v", err))

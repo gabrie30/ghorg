@@ -109,6 +109,7 @@ func TestRunTokenCmd(t *testing.T) {
 		"GHORG_GITLAB_TOKEN",
 		"GHORG_GITEA_TOKEN",
 		"GHORG_SOURCEHUT_TOKEN",
+		"GHORG_PHORGE_TOKEN",
 		"GHORG_BITBUCKET_USERNAME",
 		"GHORG_BITBUCKET_API_EMAIL",
 		"GHORG_BITBUCKET_APP_PASSWORD",
@@ -138,6 +139,12 @@ func TestRunTokenCmd(t *testing.T) {
 			setup:    map[string]string{"GHORG_SCM_TYPE": "gitlab", "GHORG_TOKEN_CMD": "echo gl-token"},
 			checkEnv: "GHORG_GITLAB_TOKEN",
 			expected: "gl-token",
+		},
+		{
+			name:     "phorge_sets_token",
+			setup:    map[string]string{"GHORG_SCM_TYPE": "phorge", "GHORG_TOKEN_CMD": "echo ph-token"},
+			checkEnv: "GHORG_PHORGE_TOKEN",
+			expected: "ph-token",
 		},
 		{
 			name:     "output_is_trimmed",

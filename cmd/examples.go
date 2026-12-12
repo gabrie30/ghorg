@@ -25,6 +25,7 @@ var availableExamples = []string{
 	"gitea",
 	"codeberg",
 	"sourcehut",
+	"phorge",
 	"features",
 	"reclone-server",
 	"reclone-cron",

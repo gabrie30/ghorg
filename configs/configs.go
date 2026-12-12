@@ -29,6 +29,9 @@ var (
 	// ErrNoGiteaToken error message when token is not found
 	ErrNoGiteaToken = errors.New("could not find a valid gitea token. GHORG_GITEA_TOKEN or (--token, -t) flag must be set. Create a token from gitea then set it in your $HOME/.config/ghorg/conf.yaml or use the (--token, -t) flag, see 'Gitea Setup' in README.md")
 
+	// ErrNoPhorgeToken error message when token is not found
+	ErrNoPhorgeToken = errors.New("could not find a valid phorge token. GHORG_PHORGE_TOKEN or (--token, -t) flag must be set. Create a Conduit API token in your phorge settings then set it in your $HOME/.config/ghorg/conf.yaml or use the (--token, -t) flag, see 'Phorge Setup' in README.md")
+
 	// ErrNoSourcehutToken error message when token is not found
 	ErrNoSourcehutToken = errors.New("could not find a valid sourcehut token. GHORG_SOURCEHUT_TOKEN or (--token, -t) flag must be set. Create a token from sourcehut then set it in your $HOME/.config/ghorg/conf.yaml or use the (--token, -t) flag, see 'Sourcehut Setup' in README.md")
 
@@ -262,6 +265,10 @@ func runTokenCmd() {
 		if !isZero(os.Getenv("GHORG_SOURCEHUT_TOKEN")) {
 			return
 		}
+	case "phorge":
+		if !isZero(os.Getenv("GHORG_PHORGE_TOKEN")) {
+			return
+		}
 	case "bitbucket":
 		if !isZero(os.Getenv("GHORG_BITBUCKET_APP_PASSWORD")) || !isZero(os.Getenv("GHORG_BITBUCKET_OAUTH_TOKEN")) || !isZero(os.Getenv("GHORG_BITBUCKET_API_TOKEN")) {
 			return
@@ -295,6 +302,8 @@ func runTokenCmd() {
 		_ = os.Setenv("GHORG_GITEA_TOKEN", token)
 	case "sourcehut":
 		_ = os.Setenv("GHORG_SOURCEHUT_TOKEN", token)
+	case "phorge":
+		_ = os.Setenv("GHORG_PHORGE_TOKEN", token)
 	case "bitbucket":
 		// Mirror the keychain fallback's credential selection: app password when
 		// a username is set, API token when an API email is set, else oauth.
@@ -324,6 +333,8 @@ func GetOrSetToken() {
 		getOrSetCodebergToken()
 	case "sourcehut":
 		getOrSetSourcehutToken()
+	case "phorge":
+		getOrSetPhorgeToken()
 	}
 }
 
@@ -445,6 +456,14 @@ func getOrSetSourcehutToken() {
 	}
 }
 
+func getOrSetPhorgeToken() {
+	token := os.Getenv("GHORG_PHORGE_TOKEN")
+
+	if IsFilePath(token) {
+		_ = os.Setenv("GHORG_PHORGE_TOKEN", GetTokenFromFile(token))
+	}
+}
+
 // VerifyTokenSet checks to make sure env is set for the correct scm provider
 func VerifyTokenSet() error {
 
@@ -475,6 +494,10 @@ func VerifyTokenSet() error {
 
 	if scmProvider == "sourcehut" && os.Getenv("GHORG_SOURCEHUT_TOKEN") == "" {
 		return ErrNoSourcehutToken
+	}
+
+	if scmProvider == "phorge" && os.Getenv("GHORG_PHORGE_TOKEN") == "" {
+		return ErrNoPhorgeToken
 	}
 
 	if scmProvider == "bitbucket" {
@@ -519,6 +542,10 @@ func GetCloudScmTypeHostnames() string {
 		return "bitbucket.com"
 	case "sourcehut":
 		return "git.sr.ht"
+	case "phorge":
+		// Phorge has no hosted cloud offering, so there is no hostname to fall back to
+		colorlog.PrintErrorAndExit("GHORG_SCM_BASE_URL or the (--base-url) flag must be set when GHORG_SCM_TYPE is phorge")
+		return ""
 	default:
 		colorlog.PrintErrorAndExit("Unsupported GHORG_SCM_TYPE")
 		return ""
