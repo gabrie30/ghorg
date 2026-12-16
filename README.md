@@ -96,8 +96,16 @@ mise use -g ghorg@latest
 
 Ensure `$HOME/go/bin` is in your path
 
+> Install latest release
+
 ```bash
 go install github.com/gabrie30/ghorg@latest
+```
+
+> Install unreleased version
+
+```bash
+git clone https://github.com/gabrie30/ghorg.git && cd ghorg && go install .
 ```
 
 ### Scoop
