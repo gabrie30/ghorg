@@ -101,15 +101,27 @@ func (rf *RepositoryFilter) FilterByExcludeRegexMatch(repos []scm.Repo) []scm.Re
 	return filteredRepos
 }
 
+// splitPrefixList splits a comma-separated prefix list, trimming spaces and
+// dropping empty entries: an empty prefix matches every repo name, so a
+// trailing comma would otherwise turn the filter into match-all.
+func splitPrefixList(prefixes string) []string {
+	var prefixList []string
+	for _, prefix := range strings.Split(prefixes, ",") {
+		if prefix = strings.TrimSpace(prefix); prefix != "" {
+			prefixList = append(prefixList, prefix)
+		}
+	}
+	return prefixList
+}
+
 // FilterByMatchPrefix filters repositories that start with the specified prefix(es)
 func (rf *RepositoryFilter) FilterByMatchPrefix(repos []scm.Repo) []scm.Repo {
-	prefixes := os.Getenv("GHORG_MATCH_PREFIX")
-	if prefixes == "" {
+	prefixList := splitPrefixList(os.Getenv("GHORG_MATCH_PREFIX"))
+	if len(prefixList) == 0 {
 		return repos
 	}
 
 	filteredRepos := []scm.Repo{}
-	prefixList := strings.Split(prefixes, ",")
 
 	for _, repo := range repos {
 		for _, prefix := range prefixList {
@@ -125,13 +137,12 @@ func (rf *RepositoryFilter) FilterByMatchPrefix(repos []scm.Repo) []scm.Repo {
 
 // FilterByExcludeMatchPrefix filters out repositories that start with the specified prefix(es)
 func (rf *RepositoryFilter) FilterByExcludeMatchPrefix(repos []scm.Repo) []scm.Repo {
-	prefixes := os.Getenv("GHORG_EXCLUDE_MATCH_PREFIX")
-	if prefixes == "" {
+	prefixList := splitPrefixList(os.Getenv("GHORG_EXCLUDE_MATCH_PREFIX"))
+	if len(prefixList) == 0 {
 		return repos
 	}
 
 	filteredRepos := []scm.Repo{}
-	prefixList := strings.Split(prefixes, ",")
 
 	for _, repo := range repos {
 		exclude := false

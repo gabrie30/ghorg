@@ -179,6 +179,18 @@ func TestRepositoryFilter_FilterByMatchPrefix(t *testing.T) {
 			repos:         []scm.Repo{{Name: "repo1"}, {Name: "repo2"}},
 			expectedRepos: []scm.Repo{},
 		},
+		{
+			name:          "ignores spaces and a trailing comma",
+			prefix:        "test, lib,",
+			repos:         []scm.Repo{{Name: "test-repo1"}, {Name: "lib-utils"}, {Name: "other-repo"}},
+			expectedRepos: []scm.Repo{{Name: "test-repo1"}, {Name: "lib-utils"}},
+		},
+		{
+			name:          "only commas and spaces",
+			prefix:        " , ",
+			repos:         []scm.Repo{{Name: "test-repo1"}, {Name: "other-repo"}},
+			expectedRepos: []scm.Repo{{Name: "test-repo1"}, {Name: "other-repo"}},
+		},
 	}
 
 	for _, tc := range testCases {
@@ -234,6 +246,18 @@ func TestRepositoryFilter_FilterByExcludeMatchPrefix(t *testing.T) {
 			prefix:        "nonexistent",
 			repos:         []scm.Repo{{Name: "repo1"}, {Name: "repo2"}},
 			expectedRepos: []scm.Repo{{Name: "repo1"}, {Name: "repo2"}},
+		},
+		{
+			name:          "ignores spaces and a trailing comma",
+			prefix:        "test, lib,",
+			repos:         []scm.Repo{{Name: "test-repo1"}, {Name: "lib-utils"}, {Name: "other-repo"}},
+			expectedRepos: []scm.Repo{{Name: "other-repo"}},
+		},
+		{
+			name:          "only commas and spaces",
+			prefix:        " , ",
+			repos:         []scm.Repo{{Name: "test-repo1"}, {Name: "other-repo"}},
+			expectedRepos: []scm.Repo{{Name: "test-repo1"}, {Name: "other-repo"}},
 		},
 	}
 
