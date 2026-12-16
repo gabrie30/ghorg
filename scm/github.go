@@ -212,10 +212,9 @@ func (c Github) filter(allRepos []*github.Repository) []Repo {
 		}
 
 		// NOTE: for some reason forks do not always have a language field set so sometimes they get filtered out
-		if os.Getenv("GHORG_GITHUB_FILTER_LANGUAGE") != "" {
+		if userLangs := SplitFilterList(strings.ToLower(os.Getenv("GHORG_GITHUB_FILTER_LANGUAGE"))); len(userLangs) > 0 {
 			if ghRepo.Language != nil {
 				ghLang := strings.ToLower(*ghRepo.Language)
-				userLangs := strings.Split(strings.ToLower(os.Getenv("GHORG_GITHUB_FILTER_LANGUAGE")), ",")
 				matched := false
 				for _, userLang := range userLangs {
 					if ghLang == userLang {

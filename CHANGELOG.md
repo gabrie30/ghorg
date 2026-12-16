@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 - Bitbucket pagination; thanks @hakan42
 - Regex filters that match by empty string; thanks @Branson404
 - `--match-prefix` and `--exclude-match-prefix` treating a trailing comma as match-all and keeping spaces after commas; thanks @JROtto5
+- `--topics` and `--github-filter-language` keeping spaces after commas, so `go, rust` never matched Rust repos; thanks @JROtto5
 
 ### Security
 

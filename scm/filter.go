@@ -6,11 +6,24 @@ import (
 	"strings"
 )
 
+// SplitFilterList splits a comma-separated filter value, trimming spaces and
+// dropping empty entries, so "go, rust" and a trailing comma work as expected.
+// An empty entry would make a prefix filter match every repo name.
+func SplitFilterList(value string) []string {
+	var list []string
+	for _, entry := range strings.Split(value, ",") {
+		if entry = strings.TrimSpace(entry); entry != "" {
+			list = append(list, entry)
+		}
+	}
+	return list
+}
+
 func hasMatchingTopic(rpTopics []string) bool {
-	envTopics := strings.Split(os.Getenv("GHORG_TOPICS"), ",")
+	envTopics := SplitFilterList(os.Getenv("GHORG_TOPICS"))
 
 	// If user defined a list of topics, check if any match with this repo
-	if os.Getenv("GHORG_TOPICS") != "" {
+	if len(envTopics) > 0 {
 		for _, rpTopic := range rpTopics {
 			for _, envTopic := range envTopics {
 				if rpTopic == envTopic {

@@ -60,8 +60,8 @@ func TestGetOrgRepos(t *testing.T) {
 
 	mux.HandleFunc("/orgs/testorg/repos", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprint(w, `[
-			{"id":1, "clone_url": "https://example.com", "name": "foobar1", "archived": false, "fork": false, "topics": ["a","b","c"], "ssh_url": "git://example.com"},
-			{"id":2, "clone_url": "https://example.com", "name": "foobar2", "archived": false, "fork": false, "topics": ["a","b","c"], "ssh_url": "git://example.com"},
+			{"id":1, "clone_url": "https://example.com", "name": "foobar1", "language": "Go", "archived": false, "fork": false, "topics": ["a","b","c"], "ssh_url": "git://example.com"},
+			{"id":2, "clone_url": "https://example.com", "name": "foobar2", "language": "Rust", "archived": false, "fork": false, "topics": ["a","b","c"], "ssh_url": "git://example.com"},
 			{"id":3, "clone_url": "https://example.com", "name": "foobar3", "archived": false, "fork": false, "topics": ["a","b","c"], "ssh_url": "git://example.com"},
 			{"id":4, "clone_url": "https://example.com", "name": "foobar4", "archived": false, "fork": false, "topics": ["a","b","c"], "ssh_url": "git://example.com"},
 			{"id":5, "clone_url": "https://example.com", "name": "foobar5", "archived": false, "fork": false, "topics": ["a","b","c"], "ssh_url": "git://example.com"},
@@ -134,6 +134,36 @@ func TestGetOrgRepos(t *testing.T) {
 			tt.Errorf("Expected %v repo, got: %v", want, got)
 		}
 		_ = os.Setenv("GHORG_TOPICS", "")
+	})
+
+	t.Run("Find all repos with a listed language when the list has spaces", func(tt *testing.T) {
+		_ = os.Setenv("GHORG_GITHUB_FILTER_LANGUAGE", "go, rust,")
+		resp, err := github.GetOrgRepos("testorg")
+
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := 2
+		got := len(resp)
+		if want != got {
+			tt.Errorf("Expected %v repo, got: %v", want, got)
+		}
+		_ = os.Setenv("GHORG_GITHUB_FILTER_LANGUAGE", "")
+	})
+
+	t.Run("Should not filter by language when the list has only commas and spaces", func(tt *testing.T) {
+		_ = os.Setenv("GHORG_GITHUB_FILTER_LANGUAGE", " , ")
+		resp, err := github.GetOrgRepos("testorg")
+
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := 10
+		got := len(resp)
+		if want != got {
+			tt.Errorf("Expected %v repo, got: %v", want, got)
+		}
+		_ = os.Setenv("GHORG_GITHUB_FILTER_LANGUAGE", "")
 	})
 }
 
