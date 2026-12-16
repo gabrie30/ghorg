@@ -58,7 +58,7 @@ There are several installation methods available, please choose the one that sui
 - [Mise](#mise)
 - [Golang](#golang)
 - [Scoop](#scoop)
-- [Docker](#docker)
+- [Docker](#using-docker)
 
 For each installation method, optionally create a ghorg configuration file. See the [configuration](#configuration) section for more details.
 
