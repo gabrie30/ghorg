@@ -111,6 +111,32 @@ func TestMatchingTopicsWithMultipleEnvTopics(t *testing.T) {
 	_ = os.Setenv("GHORG_TOPICS", "")
 }
 
+func TestMatchingTopicsWithSpacedEnvTopics(t *testing.T) {
+	t.Run("When Repo topic follows a comma and space", func(tt *testing.T) {
+		_ = os.Setenv("GHORG_TOPICS", "myTopic, 3rdTopic,")
+		rpTopics := []string{"3rdTopic"}
+
+		want := true
+		got := hasMatchingTopic(rpTopics)
+		if want != got {
+			tt.Errorf("Expected %v repo, got: %v", want, got)
+		}
+	})
+
+	t.Run("When env topics are only commas and spaces", func(tt *testing.T) {
+		_ = os.Setenv("GHORG_TOPICS", " , ")
+		rpTopics := []string{"myTopic"}
+
+		want := true
+		got := hasMatchingTopic(rpTopics)
+		if want != got {
+			tt.Errorf("Expected %v repo, got: %v", want, got)
+		}
+	})
+
+	_ = os.Setenv("GHORG_TOPICS", "")
+}
+
 func TestReplaceSSHHostname(t *testing.T) {
 	t.Run("When newHostname is empty, return original URL unchanged", func(tt *testing.T) {
 		originalURL := "git@github.com:org/repo.git"
