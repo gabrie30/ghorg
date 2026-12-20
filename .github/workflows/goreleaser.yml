@@ -91,6 +91,31 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: gh release upload "$RELEASE_TAG" packslip/packslip.sigstore.json --clobber
 
+  # Attest each release archive's build provenance for `gh attestation verify`.
+  # Users pin this workflow path as the signer, so keep it stable. The job runs
+  # on its own and nothing depends on it, so a failure never affects the release.
+  attest:
+    needs: goreleaser
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Download release archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: gh release download "$RELEASE_TAG" --pattern 'ghorg_*.tar.gz' --dir dist
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/ghorg_*.tar.gz
+
   # After a successful release, open the next patch version on master by adding an
   # unreleased CHANGELOG.md entry and bumping ghorgVersion in cmd/version.go.
   # Each update is skipped if the file is already at or past the next version.

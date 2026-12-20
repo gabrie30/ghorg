@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 ### Removed
 ### Fixed
 ### Security
+- Release archives now have GitHub build provenance attestations, see SECURITY.md to verify a download with `gh attestation verify`
 
 ## [1.11.19] - 12/20/26
 ### Added
