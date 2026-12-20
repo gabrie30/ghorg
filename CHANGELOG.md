@@ -3,6 +3,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
+## [1.11.20] - unreleased
+### Added
+### Changed
+### Deprecated
+### Removed
+### Fixed
+### Security
+
 ## [1.11.19] - 12/20/26
 ### Added
 - Phorge as a new SCM provider, `--scm=phorge`. Clone the repos tagged with a project with `ghorg clone <project_hashtag>` or every repo with `ghorg clone all-repos`, see `ghorg examples phorge`. Should also work for Phabricator, which has the same API, but is only tested with Phorge; thanks @holmboe
