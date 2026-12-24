@@ -225,8 +225,8 @@ func (c Gitea) filter(rps []*gitea.Repository) (repoData []Repo, err error) {
 		if rp.HasWiki && os.Getenv("GHORG_CLONE_WIKI") == "true" {
 			wiki := Repo{}
 			wiki.IsWiki = true
-			wiki.CloneURL = strings.Replace(r.CloneURL, ".git", ".wiki.git", 1)
-			wiki.URL = strings.Replace(r.URL, ".git", ".wiki.git", 1)
+			wiki.CloneURL = wikiURL(r.CloneURL)
+			wiki.URL = wikiURL(r.URL)
 			// Modern Gitea/Forgejo (e.g. Codeberg) wikis follow the repo's
 			// default branch rather than always using master
 			wikiBranch := rp.DefaultBranch

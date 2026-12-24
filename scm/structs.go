@@ -4,9 +4,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/gabrie30/ghorg/colorlog"
 )
+
+// wikiURL returns the clone URL of a repo's wiki. Only the suffix is changed, ".git" can also be part of the
+// repo name or the host, for example https://github.com/octocat/octocat.github.io.git
+func wikiURL(repoURL string) string {
+	return strings.TrimSuffix(repoURL, ".git") + ".wiki.git"
+}
 
 // Repo represents an SCM repo, should probably be renamed to "cloneable" since we clone wikis and snippets with this
 type Repo struct {
