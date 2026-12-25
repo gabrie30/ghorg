@@ -200,6 +200,16 @@ func cloneFunc(cmd *cobra.Command, argz []string) {
 		_ = os.Setenv("GHORG_CLONE_DELAY_SECONDS", f)
 	}
 
+	if cmd.Flags().Changed("rate-limit-wait-seconds") {
+		f := cmd.Flag("rate-limit-wait-seconds").Value.String()
+		_ = os.Setenv("GHORG_RATE_LIMIT_WAIT_SECONDS", f)
+	}
+
+	if cmd.Flags().Changed("rate-limit-retries") {
+		f := cmd.Flag("rate-limit-retries").Value.String()
+		_ = os.Setenv("GHORG_RATE_LIMIT_RETRIES", f)
+	}
+
 	if cmd.Flags().Changed("clone-depth") {
 		f := cmd.Flag("clone-depth").Value.String()
 		_ = os.Setenv("GHORG_CLONE_DEPTH", f)

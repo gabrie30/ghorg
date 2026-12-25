@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"github.com/gabrie30/ghorg/colorlog"
@@ -61,6 +62,12 @@ var (
 
 	// ErrIncorrectGithubUserOptionValue indicates an incorrectly set GHORG_GITHUB_USER_OPTION value
 	ErrIncorrectGithubUserOptionValue = errors.New("GHORG_GITHUB_USER_OPTION or --github-user-option must be one of 'owner', 'member', or 'all' and is only available to be used when GHORG_CLONE_TYPE: user or --clone-type=user is set")
+
+	// ErrIncorrectRateLimitWaitSeconds indicates GHORG_RATE_LIMIT_WAIT_SECONDS is not a whole number of seconds
+	ErrIncorrectRateLimitWaitSeconds = errors.New("GHORG_RATE_LIMIT_WAIT_SECONDS or --rate-limit-wait-seconds must be a whole number of seconds, 0 or more")
+
+	// ErrIncorrectRateLimitRetries indicates GHORG_RATE_LIMIT_RETRIES is not a whole number
+	ErrIncorrectRateLimitRetries = errors.New("GHORG_RATE_LIMIT_RETRIES or --rate-limit-retries must be a whole number, 0 or more")
 )
 
 // Load triggers the configs to load first, not sure if this is actually needed
@@ -577,5 +584,22 @@ func VerifyConfigsSetCorrectly() error {
 		return ErrIncorrectProtocolType
 	}
 
+	if !isEmptyOrNonNegativeInt(os.Getenv("GHORG_RATE_LIMIT_WAIT_SECONDS")) {
+		return ErrIncorrectRateLimitWaitSeconds
+	}
+
+	if !isEmptyOrNonNegativeInt(os.Getenv("GHORG_RATE_LIMIT_RETRIES")) {
+		return ErrIncorrectRateLimitRetries
+	}
+
 	return nil
+}
+
+// isEmptyOrNonNegativeInt reports whether value is empty, so the default applies, or a whole number 0 or more.
+func isEmptyOrNonNegativeInt(value string) bool {
+	if value == "" {
+		return true
+	}
+	n, err := strconv.Atoi(value)
+	return err == nil && n >= 0
 }

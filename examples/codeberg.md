@@ -34,7 +34,7 @@ $HOME/ghorg
 
 1. The `--preserve-scm-hostname` flag will always create a top level folder in your GHORG_ABSOLUTE_PATH_TO_CLONE_TO with the hostname of the instance you are cloning from (e.g. `codeberg.org`).
 
-1. Codeberg is a donation funded nonprofit; consider lowering `--concurrency` (default 25) or adding `--clone-delay-seconds=1` when cloning large orgs from codeberg.org.
+1. Codeberg allows each IP about 20 clones or 40 pulls every 2 minutes. When it answers HTTP 429, ghorg pauses all clones and pulls for 2 minutes and then retries, so a large org takes longer but finishes in one run. For orgs with more than about 20 repos also set `--concurrency=20` or lower. At the default of 25, more clones restart after each pause than Codeberg allows, and some repos can run out of retries. Tune the pause with `--rate-limit-wait-seconds` (default 120) and `--rate-limit-retries` (default 5). Codeberg is a donation funded nonprofit, so please avoid recloning large orgs more often than you need.
 
 ## Examples
 

@@ -34,17 +34,34 @@ count_repos() {
     find "$1" -mindepth 1 -maxdepth 1 -type d | wc -l | tr -d ' '
 }
 
-# Codeberg rejects every clone (git exit 128) once a CI runner has cloned the
-# same repos several times within a few seconds, so pause between ghorg runs.
-# Override the length with CODEBERG_TEST_PAUSE_SECONDS.
-PAUSE_SECONDS=${CODEBERG_TEST_PAUSE_SECONDS:-10}
+# Codeberg allows 40 git-upload-pack requests per IP in each 120 second window
+# (response header RateLimit-Policy: "git_upload";q=40;w=120). Past that it
+# answers HTTP 429, and ghorg pauses all git operations for 2 minutes and
+# retries. Staying under the limit keeps CI runs predictable and avoids those
+# pauses. A fresh clone makes 2 of these requests and a pull or fetch of an
+# existing clone makes 1.
+# The whole suite needs about 130, so it has to be spread over several windows.
+# Override with CODEBERG_GIT_UPLOAD_QUOTA and CODEBERG_GIT_UPLOAD_WINDOW_SECONDS.
+GIT_UPLOAD_QUOTA=${CODEBERG_GIT_UPLOAD_QUOTA:-36} # 40, less some headroom
+GIT_UPLOAD_WINDOW_SECONDS=${CODEBERG_GIT_UPLOAD_WINDOW_SECONDS:-125} # 120, plus margin
+CLONE_COST=2
+PULL_COST=1
+git_uploads_used=0
 
-# pause - wait between ghorg runs so Codeberg does not reject the clones
-pause() {
-    sleep "$PAUSE_SECONDS"
+# reserve_git_uploads <requests> - call before each ghorg run with the number of
+# git-upload-pack requests it will make. Waits for a fresh rate limit window
+# first when the run would go over the quota of the current one.
+reserve_git_uploads() {
+    if [ $((git_uploads_used + $1)) -gt "$GIT_UPLOAD_QUOTA" ]; then
+        echo "Waiting ${GIT_UPLOAD_WINDOW_SECONDS}s for the Codeberg git rate limit window to reset"
+        sleep "$GIT_UPLOAD_WINDOW_SECONDS"
+        git_uploads_used=0
+    fi
+    git_uploads_used=$((git_uploads_used + $1))
 }
 
 # Test 1: Clone an org with no config file (base URL defaults to codeberg.org)
+reserve_git_uploads $((TOTAL_REPOS * CLONE_COST))
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN
 
 if [ -d "$HOME/ghorg/$CODEBERG_ORG" ] && [ "$(count_repos $HOME/ghorg/$CODEBERG_ORG)" -eq "$TOTAL_REPOS" ]
@@ -65,7 +82,7 @@ else
 fi
 
 # Test 3: Clone with preserve-scm-hostname
-pause
+reserve_git_uploads $((TOTAL_REPOS * CLONE_COST))
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --preserve-scm-hostname
 
 if [ -d "$HOME/ghorg/codeberg.org/$CODEBERG_ORG" ]
@@ -77,7 +94,7 @@ else
 fi
 
 # Test 4: Clone to a specific path with output-dir
-pause
+reserve_git_uploads $((TOTAL_REPOS * CLONE_COST))
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --path=/tmp --output-dir=testing_codeberg_output
 
 if [ -d "/tmp/testing_codeberg_output" ]
@@ -89,7 +106,7 @@ else
 fi
 
 # Test 5: Clone with an explicit base-url pointing at codeberg.org
-pause
+reserve_git_uploads $((TOTAL_REPOS * CLONE_COST))
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --base-url=https://codeberg.org --path=/tmp --output-dir=testing_codeberg_baseurl
 
 if [ -d "/tmp/testing_codeberg_baseurl" ]
@@ -101,7 +118,7 @@ else
 fi
 
 # Test 6: Clone with match-regex filter, only frontend-app should match
-pause
+reserve_git_uploads $CLONE_COST
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --match-regex="^frontend" --path=/tmp --output-dir=testing_codeberg_regex
 
 if [ -d "/tmp/testing_codeberg_regex/frontend-app" ] && [ "$(count_repos /tmp/testing_codeberg_regex)" -eq 1 ]
@@ -113,7 +130,7 @@ else
 fi
 
 # Test 7: Skip archived repos, archived-app should be excluded
-pause
+reserve_git_uploads $(((TOTAL_REPOS - 1) * CLONE_COST))
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --skip-archived --path=/tmp --output-dir=testing_codeberg_skip_archived
 
 if [ ! -d "/tmp/testing_codeberg_skip_archived/archived-app" ] && [ "$(count_repos /tmp/testing_codeberg_skip_archived)" -eq "$((TOTAL_REPOS - 1))" ]
@@ -125,7 +142,7 @@ else
 fi
 
 # Test 8: Skip forks, forked-app should be excluded
-pause
+reserve_git_uploads $(((TOTAL_REPOS - 1) * CLONE_COST))
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --skip-forks --path=/tmp --output-dir=testing_codeberg_skip_forks
 
 if [ ! -d "/tmp/testing_codeberg_skip_forks/forked-app" ] && [ "$(count_repos /tmp/testing_codeberg_skip_forks)" -eq "$((TOTAL_REPOS - 1))" ]
@@ -137,7 +154,7 @@ else
 fi
 
 # Test 9: Filter by topic, only frontend-app and backend-app have topic ghorgtest
-pause
+reserve_git_uploads $((2 * CLONE_COST))
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --topics=ghorgtest --path=/tmp --output-dir=testing_codeberg_topics
 
 if [ -d "/tmp/testing_codeberg_topics/frontend-app" ] && [ -d "/tmp/testing_codeberg_topics/backend-app" ] && [ "$(count_repos /tmp/testing_codeberg_topics)" -eq 2 ]
@@ -149,7 +166,7 @@ else
 fi
 
 # Test 10: Clone wikis, wiki-app has a wiki enabled
-pause
+reserve_git_uploads $(((TOTAL_REPOS + 1) * CLONE_COST)) # repos plus the wiki-app wiki. Disabled wikis are refused before upload-pack.
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --clone-wiki --path=/tmp --output-dir=testing_codeberg_wiki
 
 if [ -d "/tmp/testing_codeberg_wiki/wiki-app.wiki" ]
@@ -162,7 +179,7 @@ fi
 
 # Test 10b: Re-clone with wikis, exercises the pull path of an existing wiki
 # clone. Regression test for wikis on a main (not master) default branch.
-pause
+reserve_git_uploads $(((TOTAL_REPOS + 1) * PULL_COST))
 if GHORG_EXIT_CODE_ON_CLONE_INFOS=1 GHORG_EXIT_CODE_ON_CLONE_ISSUES=1 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --clone-wiki --path=/tmp --output-dir=testing_codeberg_wiki
 then
     echo "Pass: codeberg org re-clone with wikis (pull path)"
@@ -179,7 +196,7 @@ sed "s/GHORG_OUTPUT_DIR:/GHORG_OUTPUT_DIR: testing_codeberg_conf/g" $HOME/.confi
 mv $HOME/.config/ghorg/conf.yaml $HOME/.config/ghorg/conf-bak.yaml && \
 mv updated_conf.yaml $HOME/.config/ghorg/conf.yaml
 
-pause
+reserve_git_uploads $((TOTAL_REPOS * CLONE_COST))
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN
 
 if [ -d "$HOME/ghorg/testing_codeberg_conf" ]
@@ -194,7 +211,7 @@ fi
 mv $HOME/.config/ghorg/conf-bak.yaml $HOME/.config/ghorg/conf.yaml
 
 # Test 12: Clone with alternative config file path
-pause
+reserve_git_uploads $((TOTAL_REPOS * CLONE_COST))
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --config=$PWD/scripts/testing_confs/alternative_clone_path_conf.yaml
 
 if [ -d "/tmp/path_from_configuration_file" ]
@@ -206,7 +223,7 @@ else
 fi
 
 # Test 13: Prune test with preserve-scm-hostname
-pause
+reserve_git_uploads $((TOTAL_REPOS * PULL_COST)) # prune untouched only fetches each existing repo, it never pulls or clones
 ghorg clone $CODEBERG_ORG --scm=codeberg --token=$CODEBERG_TOKEN --preserve-scm-hostname --prune-untouched --prune-untouched-no-confirm
 
 if [ -d "$HOME/ghorg/codeberg.org/$CODEBERG_ORG" ]

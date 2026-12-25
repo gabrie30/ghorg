@@ -157,6 +157,37 @@ func TestVerifyConfigsSetCorrectly(t *testing.T) {
 		}
 
 	})
+
+	t.Run("When rate limit settings are not whole numbers 0 or more", func(tt *testing.T) {
+		testCases := []struct {
+			envVar string
+			value  string
+			want   error
+		}{
+			{envVar: "GHORG_RATE_LIMIT_WAIT_SECONDS", value: "-1", want: configs.ErrIncorrectRateLimitWaitSeconds},
+			{envVar: "GHORG_RATE_LIMIT_WAIT_SECONDS", value: "2m", want: configs.ErrIncorrectRateLimitWaitSeconds},
+			{envVar: "GHORG_RATE_LIMIT_RETRIES", value: "-1", want: configs.ErrIncorrectRateLimitRetries},
+			{envVar: "GHORG_RATE_LIMIT_RETRIES", value: "many", want: configs.ErrIncorrectRateLimitRetries},
+			{envVar: "GHORG_RATE_LIMIT_WAIT_SECONDS", value: "0", want: nil},
+			{envVar: "GHORG_RATE_LIMIT_RETRIES", value: "0", want: nil},
+			{envVar: "GHORG_RATE_LIMIT_RETRIES", value: "", want: nil},
+		}
+
+		for _, tc := range testCases {
+			tt.Run(tc.envVar+"="+tc.value, func(t *testing.T) {
+				t.Setenv("GHORG_SCM_TYPE", "github")
+				t.Setenv("GHORG_CLONE_TYPE", "org")
+				t.Setenv("GHORG_CLONE_PROTOCOL", "https")
+				t.Setenv("GHORG_RATE_LIMIT_WAIT_SECONDS", "")
+				t.Setenv("GHORG_RATE_LIMIT_RETRIES", "")
+				t.Setenv(tc.envVar, tc.value)
+
+				if err := configs.VerifyConfigsSetCorrectly(); err != tc.want {
+					t.Errorf("VerifyConfigsSetCorrectly() = %v, want %v", err, tc.want)
+				}
+			})
+		}
+	})
 }
 
 func TestTrailingSlashes(t *testing.T) {
