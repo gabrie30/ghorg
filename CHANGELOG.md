@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 ### Removed
 ### Fixed
 - Clones and pulls that a git host rate limits with HTTP 429 now pause all git operations and retry, instead of failing with `exit status 128`. Codeberg allows about 20 clones per IP every 2 minutes, so most repos in a larger codeberg.org org failed to clone
+- `--gitlab-group-match-regex` finding no repos with `all-groups`, and `--gitlab-group-exclude-match-regex` excluding groups by their numeric ID; both now only match project paths
 ### Security
 - Release archives now have GitHub build provenance attestations, see SECURITY.md to verify a download with `gh attestation verify`
 

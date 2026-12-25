@@ -79,6 +79,52 @@ func TestGitlabFilter_GroupRegexZeroWidthMatch(t *testing.T) {
 	}
 }
 
+func TestGitlabGetOrgRepos_AllGroupsRegex(t *testing.T) {
+	previous := gitLabAllGroups
+	t.Cleanup(func() { gitLabAllGroups = previous })
+	t.Setenv("GHORG_CLONE_PROTOCOL", "ssh")
+	t.Setenv("GHORG_CLONE_WIKI", "false")
+	t.Setenv("GHORG_CLONE_SNIPPETS", "false")
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v4/groups", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `[{"id":42,"full_path":"team-a"},{"id":43,"full_path":"sandbox"}]`)
+	})
+	mux.HandleFunc("/api/v4/groups/42/projects", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `[{"path_with_namespace":"team-a/sub/app","ssh_url_to_repo":"git@example.org:team-a/sub/app.git"}]`)
+	})
+	mux.HandleFunc("/api/v4/groups/43/projects", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `[{"path_with_namespace":"sandbox/demo","ssh_url_to_repo":"git@example.org:sandbox/demo.git"}]`)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	client, err := gitlab.NewClient("token", gitlab.WithBaseURL(server.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name, match, exclude string
+	}{
+		{"include group", "^team", ""},
+		{"include subgroup", "/sub/", ""},
+		{"exclude group", "", "^sandbox"},
+		{"ignore numeric ID", "", "^42$|^sandbox"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GHORG_GITLAB_GROUP_MATCH_REGEX", tc.match)
+			t.Setenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX", tc.exclude)
+			repos, err := Gitlab{Client: client}.GetOrgRepos("all-groups")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(repos) != 1 || repos[0].Path != "team-a/sub/app" {
+				t.Fatalf("expected only team-a/sub/app, got %v", repos)
+			}
+		})
+	}
+}
+
 func TestGitlabGetSnippets_SCMData(t *testing.T) {
 	mux := http.NewServeMux()
 	server := httptest.NewServer(mux)
@@ -180,6 +226,18 @@ func TestGitlabGetUserRepos_Error(t *testing.T) {
 	}
 }
 
+func filterGitlabPaths(paths []string) []string {
+	var projects []*gitlab.Project
+	for _, path := range paths {
+		projects = append(projects, &gitlab.Project{PathWithNamespace: path})
+	}
+	var matched []string
+	for _, repo := range (Gitlab{}).filter("", projects) {
+		matched = append(matched, repo.Path)
+	}
+	return matched
+}
+
 func TestFilterGitlabGroupByMatchRegex(t *testing.T) {
 	testCases := []struct {
 		name           string
@@ -218,7 +276,7 @@ func TestFilterGitlabGroupByMatchRegex(t *testing.T) {
 			expectedGroups: []string{"subgroup-a", "Subgroup-A"},
 		},
 		{
-			name:           "matches numeric group IDs",
+			name:           "matches numeric paths",
 			regex:          "^(123|456)$",
 			groups:         []string{"123", "456", "789", "101"},
 			expectedGroups: []string{"123", "456"},
@@ -248,7 +306,7 @@ func TestFilterGitlabGroupByMatchRegex(t *testing.T) {
 			_ = os.Setenv("GHORG_GITLAB_GROUP_MATCH_REGEX", tc.regex)
 			defer func() { _ = os.Unsetenv("GHORG_GITLAB_GROUP_MATCH_REGEX") }()
 
-			result := filterGitlabGroupByMatchRegex(tc.groups)
+			result := filterGitlabPaths(tc.groups)
 			if len(result) == 0 && len(tc.expectedGroups) == 0 {
 				return // Both empty, test passes
 			}
@@ -310,7 +368,7 @@ func TestFilterGitlabGroupByExcludeMatchRegex(t *testing.T) {
 			_ = os.Setenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX", tc.regex)
 			defer func() { _ = os.Unsetenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX") }()
 
-			result := filterGitlabGroupByExcludeMatchRegex(tc.groups)
+			result := filterGitlabPaths(tc.groups)
 			if len(result) == 0 && len(tc.expectedGroups) == 0 {
 				return // Both empty, test passes
 			}
@@ -338,13 +396,11 @@ func TestFilterGitlabGroupMatchAndExcludeCombined(t *testing.T) {
 		_ = os.Setenv("GHORG_GITLAB_GROUP_MATCH_REGEX", "^subgroup-")
 		defer func() { _ = os.Unsetenv("GHORG_GITLAB_GROUP_MATCH_REGEX") }()
 
-		matched := filterGitlabGroupByMatchRegex(groups)
-
 		// Then apply exclude: remove subgroup-c from the result
 		_ = os.Setenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX", "^subgroup-c$")
 		defer func() { _ = os.Unsetenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX") }()
 
-		result := filterGitlabGroupByExcludeMatchRegex(matched)
+		result := filterGitlabPaths(groups)
 
 		expected := []string{"subgroup-a", "subgroup-b"}
 		if len(result) != len(expected) {
@@ -374,7 +430,7 @@ func TestFilterGitlabGroupMatchRegexWithAlternation(t *testing.T) {
 		_ = os.Setenv("GHORG_GITLAB_GROUP_MATCH_REGEX", "^(subgroup-2|subgroup-5|subgroup-8)$")
 		defer func() { _ = os.Unsetenv("GHORG_GITLAB_GROUP_MATCH_REGEX") }()
 
-		result := filterGitlabGroupByMatchRegex(groups)
+		result := filterGitlabPaths(groups)
 
 		expected := []string{"subgroup-2", "subgroup-5", "subgroup-8"}
 		if len(result) != len(expected) {
