@@ -75,19 +75,8 @@ func (c Gitlab) GetOrgRepos(targetOrg string) ([]Repo, error) {
 		allGroups = append(allGroups, targetOrg)
 	}
 
-	// Group-level filters only apply to all-groups mode where there are multiple
-	// top-level groups to select from. For single-group clones, the per-repo
-	// filter in filter() handles PathWithNamespace-based matching instead.
-	if gitLabAllGroups {
-		if os.Getenv("GHORG_GITLAB_GROUP_MATCH_REGEX") != "" {
-			allGroups = filterGitlabGroupByMatchRegex(allGroups)
-		}
-
-		if os.Getenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX") != "" {
-			allGroups = filterGitlabGroupByExcludeMatchRegex(allGroups)
-		}
-	}
-
+	// In all-groups mode allGroups holds numeric IDs, not names. The group
+	// regexes are applied in filter(), which matches the full project path.
 	for i, group := range allGroups {
 		if longFetch {
 			spinningSpinner.Stop()
@@ -615,34 +604,6 @@ func (c Gitlab) filter(group string, ps []*gitlab.Project) []Repo {
 		}
 	}
 	return repoData
-}
-
-func filterGitlabGroupByExcludeMatchRegex(groups []string) []string {
-	filteredGroups := []string{}
-	regex := fmt.Sprint(os.Getenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX"))
-	re := regexp.MustCompile(regex)
-
-	for i, grp := range groups {
-		if !re.MatchString(grp) {
-			filteredGroups = append(filteredGroups, groups[i])
-		}
-	}
-
-	return filteredGroups
-}
-
-func filterGitlabGroupByMatchRegex(groups []string) []string {
-	filteredGroups := []string{}
-	regex := fmt.Sprint(os.Getenv("GHORG_GITLAB_GROUP_MATCH_REGEX"))
-	re := regexp.MustCompile(regex)
-
-	for i, grp := range groups {
-		if re.MatchString(grp) {
-			filteredGroups = append(filteredGroups, groups[i])
-		}
-	}
-
-	return filteredGroups
 }
 
 // ToSlug converts a title into a URL-friendly slug.
