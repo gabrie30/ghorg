@@ -17,6 +17,7 @@ type ExtendedMockGitClient struct {
 	shouldFailSetOrigin         bool
 	shouldReturnEmptyRepo       bool
 	shouldReturnDirtyStatus     bool
+	shouldFailShortStatus       bool
 	shouldReturnUnpushedCommits bool
 	unpushedRef                 string
 	preCommitCount              int
@@ -24,6 +25,8 @@ type ExtendedMockGitClient struct {
 	currentBranch               string
 	checkoutBranchCalled        bool
 	checkoutBranchArg           string
+	cleanCalled                 bool
+	resetCalled                 bool
 }
 
 func NewExtendedMockGit() *ExtendedMockGitClient {
@@ -68,6 +71,9 @@ func (g *ExtendedMockGitClient) RepoCommitCount(repo scm.Repo) (int, error) {
 }
 
 func (g *ExtendedMockGitClient) ShortStatus(repo scm.Repo) (string, error) {
+	if g.shouldFailShortStatus {
+		return "", errors.New("mock status error")
+	}
 	if g.shouldReturnDirtyStatus {
 		return " M modified_file.go", nil
 	}
@@ -89,6 +95,16 @@ func (g *ExtendedMockGitClient) CheckoutBranch(repo scm.Repo, branch string) err
 	g.checkoutBranchCalled = true
 	g.checkoutBranchArg = branch
 	return nil
+}
+
+func (g *ExtendedMockGitClient) Clean(repo scm.Repo) error {
+	g.cleanCalled = true
+	return g.MockGitClient.Clean(repo)
+}
+
+func (g *ExtendedMockGitClient) Reset(repo scm.Repo) error {
+	g.resetCalled = true
+	return g.MockGitClient.Reset(repo)
 }
 
 func TestRepositoryProcessor_NewRepositoryProcessor(t *testing.T) {
@@ -801,6 +817,38 @@ func TestRepositoryProcessor_ProtectLocal_SkipsDirtyRepo(t *testing.T) {
 	protectedRepos := processor.GetProtectedRepos()
 	if len(protectedRepos) != 1 {
 		t.Errorf("Expected 1 protected repo, got %d", len(protectedRepos))
+	}
+}
+
+func TestRepositoryProcessor_ProtectLocal_SkipsRepoThatCannotBeChecked(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+	_ = os.Setenv("GHORG_PROTECT_LOCAL", "true")
+
+	mockGit := NewExtendedMockGit()
+	mockGit.shouldFailShortStatus = true
+	processor := NewRepositoryProcessor(mockGit)
+
+	outputDirAbsolutePath = t.TempDir()
+	repo := scm.Repo{
+		Name:        "test-repo",
+		URL:         "https://github.com/org/test-repo",
+		CloneBranch: "main",
+	}
+	if err := os.MkdirAll(filepath.Join(outputDirAbsolutePath, "test-repo"), 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	processor.ProcessRepository(&repo, make(map[string]bool), false, "test-repo", 0)
+
+	if mockGit.cleanCalled || mockGit.resetCalled {
+		t.Errorf("Expected no git clean or git reset, got clean %v and reset %v", mockGit.cleanCalled, mockGit.resetCalled)
+	}
+	stats := processor.GetStats()
+	if stats.PulledCount != 0 {
+		t.Errorf("Expected pulled count to be 0, got %d", stats.PulledCount)
+	}
+	if len(stats.CloneErrors) != 1 {
+		t.Errorf("Expected 1 clone error, got %v", stats.CloneErrors)
 	}
 }
 

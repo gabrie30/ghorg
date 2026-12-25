@@ -76,7 +76,7 @@ func firstErrorLine(stderr string, err error) string {
 }
 
 // WorkingTreeStatus returns `git status --porcelain` output, which is empty when there are no uncommitted changes
-// or untracked files. Unlike ShortStatus it runs git once, so it also works with GHORG_DEBUG set.
+// or untracked files.
 func (g GitClient) WorkingTreeStatus(repo scm.Repo) (string, error) {
 	return runGitOutput(repo, "status", "--porcelain")
 }
