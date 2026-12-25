@@ -417,6 +417,10 @@ func setupRepoClone() {
 	cachedDirSizeMB = 0
 	isDirSizeCached = false
 
+	if err := validateFilterRegexes(); err != nil {
+		colorlog.PrintErrorAndExit(err.Error())
+	}
+
 	if os.Getenv("GHORG_GITHUB_USER_GISTS") == "true" {
 		if os.Getenv("GHORG_SCM_TYPE") != "github" {
 			colorlog.PrintErrorAndExit("GHORG_GITHUB_USER_GISTS is only supported for GitHub, please set --scm=github")

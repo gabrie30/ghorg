@@ -122,10 +122,10 @@ GitLab works differently in ghorg than every other SCM provider. Read this secti
 1. Clone **all groups except those matching a regex**, useful for skipping archived or sandbox groups
 
     ```sh
-    ghorg clone all-groups --base-url=https://<your.instance.gitlab.com> --scm=gitlab --token=XXXXXX --preserve-dir --gitlab-group-exclude-match-regex=^sandbox
+    ghorg clone all-groups --base-url=https://<your.instance.gitlab.com> --scm=gitlab --token=XXXXXX --preserve-dir --gitlab-group-exclude-match-regex=^sandbox/
     ```
 
-    The opposite flag `--gitlab-group-match-regex` clones **only** groups matching the regex. Both flags are GitLab only.
+    The opposite flag `--gitlab-group-match-regex` clones **only** groups matching the regex. Both flags are GitLab only and match each project's full path, such as `sandbox/tools/app`. Anchor group names with `/`, not `$`. For example `^sandbox/` matches the top level group `sandbox` and `/(subgroup-2|subgroup-5)/` matches two subgroups at any depth, but `^sandbox$` matches nothing.
 
 #### Cloning Specific Groups
 
@@ -375,7 +375,7 @@ Examples below use the `gitlab-examples` GitLab cloud group https://gitlab.com/g
 
 1. `--gitlab-include-shared-projects=false` skips projects that are only *shared with* a group rather than owned by it (shared projects are included by default)
 
-1. `--gitlab-group-match-regex` and `--gitlab-group-exclude-match-regex` filter entire groups/subgroups, while `--match-regex`/`--exclude-match-regex` filter individual projects; they can be combined
+1. `--gitlab-group-match-regex` and `--gitlab-group-exclude-match-regex` match each project's full path (`group/subgroup/project`), so they can select entire groups/subgroups, while `--match-regex`/`--exclude-match-regex` match project names; they can be combined
 
 ## Don't Miss These Features
 

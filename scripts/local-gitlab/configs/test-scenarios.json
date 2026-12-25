@@ -719,6 +719,48 @@
             ]
         },
         {
+            "name": "all-groups-gitlab-group-match-regex",
+            "description": "Test GitLab group match regex with all-groups matches project paths, not the numeric top level group IDs",
+            "command": "ghorg clone all-groups --scm=gitlab --base-url={{.BaseURL}} --token={{.Token}} --preserve-dir --gitlab-group-match-regex=^local-gitlab-group3/ --output-dir=all-groups-gitlab-group-match-test",
+            "run_twice": false,
+            "expected_structure": [
+                "all-groups-gitlab-group-match-test/local-gitlab-group3/subgroup-a/subgroup_a_repo_0",
+                "all-groups-gitlab-group-match-test/local-gitlab-group3/subgroup-a/subgroup_a_repo_1",
+                "all-groups-gitlab-group-match-test/local-gitlab-group3/subgroup-a/subgroup_a_repo_2",
+                "all-groups-gitlab-group-match-test/local-gitlab-group3/subgroup-a/subgroup_a_repo_3",
+                "all-groups-gitlab-group-match-test/local-gitlab-group3/subgroup-a/subgroup-b/subgroup_b_repo_0",
+                "all-groups-gitlab-group-match-test/local-gitlab-group3/subgroup-a/subgroup-b/subgroup_b_repo_1",
+                "all-groups-gitlab-group-match-test/local-gitlab-group3/subgroup-a/subgroup-b/subgroup_b_repo_2",
+                "all-groups-gitlab-group-match-test/local-gitlab-group3/subgroup-a/subgroup-b/subgroup_b_repo_3"
+            ],
+            "unexpected_structure": [
+                "all-groups-gitlab-group-match-test/local-gitlab-group1",
+                "all-groups-gitlab-group-match-test/local-gitlab-group2",
+                "all-groups-gitlab-group-match-test/local-gitlab-shared-owner-group",
+                "all-groups-gitlab-group-match-test/local-gitlab-shared-target-group"
+            ]
+        },
+        {
+            "name": "all-groups-gitlab-group-match-and-exclude-regex",
+            "description": "Test GitLab group match and exclude regex together with all-groups: keep group2 and group3, then drop the nested subgroup-b",
+            "command": "ghorg clone all-groups --scm=gitlab --base-url={{.BaseURL}} --token={{.Token}} --preserve-dir --gitlab-group-match-regex=^local-gitlab-group[23]/ --gitlab-group-exclude-match-regex=/subgroup-b/ --output-dir=all-groups-gitlab-group-match-and-exclude-test",
+            "run_twice": false,
+            "expected_structure": [
+                "all-groups-gitlab-group-match-and-exclude-test/local-gitlab-group2/baz0",
+                "all-groups-gitlab-group-match-and-exclude-test/local-gitlab-group2/baz1",
+                "all-groups-gitlab-group-match-and-exclude-test/local-gitlab-group2/baz2",
+                "all-groups-gitlab-group-match-and-exclude-test/local-gitlab-group2/baz3",
+                "all-groups-gitlab-group-match-and-exclude-test/local-gitlab-group3/subgroup-a/subgroup_a_repo_0",
+                "all-groups-gitlab-group-match-and-exclude-test/local-gitlab-group3/subgroup-a/subgroup_a_repo_1",
+                "all-groups-gitlab-group-match-and-exclude-test/local-gitlab-group3/subgroup-a/subgroup_a_repo_2",
+                "all-groups-gitlab-group-match-and-exclude-test/local-gitlab-group3/subgroup-a/subgroup_a_repo_3"
+            ],
+            "unexpected_structure": [
+                "all-groups-gitlab-group-match-and-exclude-test/local-gitlab-group1",
+                "all-groups-gitlab-group-match-and-exclude-test/local-gitlab-group3/subgroup-a/subgroup-b"
+            ]
+        },
+        {
             "name": "gitlab-include-shared-projects-default",
             "description": "Test that projects shared with a group are cloned by default (with_shared)",
             "command": "ghorg clone local-gitlab-shared-target-group --scm=gitlab --base-url={{.BaseURL}} --token={{.Token}} --output-dir=gitlab-shared-projects-default-test",

@@ -19,6 +19,27 @@ func NewRepositoryFilter() *RepositoryFilter {
 	return &RepositoryFilter{}
 }
 
+// validateFilterRegexes returns an error naming the first configured regex
+// that does not compile. Running it before any API calls turns a bad flag or
+// config value into a clear message instead of a panic partway through.
+func validateFilterRegexes() error {
+	envVars := []string{"GHORG_MATCH_REGEX", "GHORG_EXCLUDE_MATCH_REGEX"}
+	if os.Getenv("GHORG_SCM_TYPE") == "gitlab" {
+		envVars = append(envVars, "GHORG_GITLAB_GROUP_MATCH_REGEX", "GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX")
+	}
+
+	for _, envVar := range envVars {
+		regex := os.Getenv(envVar)
+		if regex == "" {
+			continue
+		}
+		if _, err := regexp.Compile(regex); err != nil {
+			return fmt.Errorf("invalid regex in %s: %v", envVar, err)
+		}
+	}
+	return nil
+}
+
 // ApplyAllFilters applies all configured filters to the repository list
 func (rf *RepositoryFilter) ApplyAllFilters(cloneTargets []scm.Repo) []scm.Repo {
 	// Apply regex match filter

@@ -2,21 +2,15 @@ package scm
 
 import (
 	"os"
-	"strconv"
 	"sync"
 
 	gitlab "gitlab.com/gitlab-org/api/client-go"
 )
 
 // fetchTopLevelGroupsParallel fetches remaining pages of top-level groups concurrently
-func (c Gitlab) fetchTopLevelGroupsParallel(firstPageGroups []*gitlab.Group, totalPages int) ([]string, error) {
-	// Create slice to hold all group IDs
-	allGroups := make([]string, 0, len(firstPageGroups)*totalPages)
-
-	// Add first page groups
-	for _, g := range firstPageGroups {
-		allGroups = append(allGroups, strconv.FormatInt(int64(g.ID), 10))
-	}
+func (c Gitlab) fetchTopLevelGroupsParallel(firstPageGroups []*gitlab.Group, totalPages int) ([]*gitlab.Group, error) {
+	allGroups := make([]*gitlab.Group, 0, len(firstPageGroups)*totalPages)
+	allGroups = append(allGroups, firstPageGroups...)
 
 	// Channel to collect results from parallel fetches
 	type pageResult struct {
@@ -66,11 +60,7 @@ func (c Gitlab) fetchTopLevelGroupsParallel(firstPageGroups []*gitlab.Group, tot
 
 	// Append results in page order to maintain consistency
 	for page := 2; page <= totalPages; page++ {
-		if groups, ok := pageResults[page]; ok {
-			for _, g := range groups {
-				allGroups = append(allGroups, strconv.FormatInt(int64(g.ID), 10))
-			}
-		}
+		allGroups = append(allGroups, pageResults[page]...)
 	}
 
 	return allGroups, nil

@@ -381,11 +381,12 @@ GHORG_PRESERVE_DIRECTORY_STRUCTURE: false
 # flag (--insecure-gitlab-client)
 GHORG_INSECURE_GITLAB_CLIENT: false
 
-# Only clone gitlab groups that match name to regex provided
+# Only clone gitlab projects whose full path (group/subgroup/project) matches the regex
+# Anchor group names with / not $, e.g. ^team-a/ or /(subgroup-2|subgroup-5)/
 # flag (--gitlab-group-match-regex)
 GHORG_GITLAB_GROUP_MATCH_REGEX:
 
-# Exclude gitlab groups by regex
+# Exclude gitlab projects whose full path (group/subgroup/project) matches the regex, e.g. ^sandbox/
 # flag (--gitlab-group-exclude-match-regex)
 GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX:
 
