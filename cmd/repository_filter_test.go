@@ -3,10 +3,48 @@ package cmd
 import (
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/gabrie30/ghorg/scm"
 )
+
+func TestValidateFilterRegexes(t *testing.T) {
+	testCases := []struct {
+		name      string
+		scmType   string
+		envVar    string
+		regex     string
+		wantError bool
+	}{
+		{name: "valid match regex", scmType: "github", envVar: "GHORG_MATCH_REGEX", regex: "^app-"},
+		{name: "invalid match regex", scmType: "github", envVar: "GHORG_MATCH_REGEX", regex: "(", wantError: true},
+		{name: "invalid exclude regex", scmType: "github", envVar: "GHORG_EXCLUDE_MATCH_REGEX", regex: "[", wantError: true},
+		{name: "valid gitlab group regex", scmType: "gitlab", envVar: "GHORG_GITLAB_GROUP_MATCH_REGEX", regex: "^team-a/"},
+		{name: "invalid gitlab group match regex", scmType: "gitlab", envVar: "GHORG_GITLAB_GROUP_MATCH_REGEX", regex: "(", wantError: true},
+		{name: "invalid gitlab group exclude regex", scmType: "gitlab", envVar: "GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX", regex: "a)", wantError: true},
+		// GitLab only settings left in a shared config must not break other SCMs
+		{name: "gitlab group regex ignored for other scms", scmType: "github", envVar: "GHORG_GITLAB_GROUP_MATCH_REGEX", regex: "("},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, envVar := range []string{"GHORG_MATCH_REGEX", "GHORG_EXCLUDE_MATCH_REGEX", "GHORG_GITLAB_GROUP_MATCH_REGEX", "GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX"} {
+				t.Setenv(envVar, "")
+			}
+			t.Setenv("GHORG_SCM_TYPE", tc.scmType)
+			t.Setenv(tc.envVar, tc.regex)
+
+			err := validateFilterRegexes()
+			if tc.wantError && (err == nil || !strings.Contains(err.Error(), tc.envVar)) {
+				t.Errorf("Expected an error naming %s, got %v", tc.envVar, err)
+			}
+			if !tc.wantError && err != nil {
+				t.Errorf("Expected no error, got %v", err)
+			}
+		})
+	}
+}
 
 func TestRepositoryFilter_FilterByRegexMatch(t *testing.T) {
 	filter := NewRepositoryFilter()

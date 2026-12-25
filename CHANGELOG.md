@@ -7,11 +7,13 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 ### Added
 - `--rate-limit-wait-seconds` and `--rate-limit-retries` (`GHORG_RATE_LIMIT_WAIT_SECONDS`, `GHORG_RATE_LIMIT_RETRIES`) control how ghorg waits when a git host rate limits clones or pulls
 ### Changed
+- GitLab `all-groups` clones now name each group by its path as well as its ID while fetching, e.g. `fetching repos for group: team-a (42)`
 ### Deprecated
 ### Removed
 ### Fixed
 - Clones and pulls that a git host rate limits with HTTP 429 now pause all git operations and retry, instead of failing with `exit status 128`. Codeberg allows about 20 clones per IP every 2 minutes, so most repos in a larger codeberg.org org failed to clone
-- `--gitlab-group-match-regex` finding no repos with `all-groups`, and `--gitlab-group-exclude-match-regex` excluding groups by their numeric ID; both now only match project paths
+- `--gitlab-group-match-regex` finding no repos with `all-groups`, and `--gitlab-group-exclude-match-regex` excluding groups by their numeric ID; both now only match project paths; thanks @ksuvar
+- An invalid `--match-regex`, `--exclude-match-regex`, `--gitlab-group-match-regex` or `--gitlab-group-exclude-match-regex` now stops ghorg with an error naming the setting before anything is fetched, instead of a panic
 ### Security
 - Release archives now have GitHub build provenance attestations, see SECURITY.md to verify a download with `gh attestation verify`
 

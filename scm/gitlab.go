@@ -49,7 +49,9 @@ func (Gitlab) rootLevelSnippet(url string) bool {
 
 // GetOrgRepos fetches repo data from a specific group
 func (c Gitlab) GetOrgRepos(targetOrg string) ([]Repo, error) {
-	allGroups := []string{}
+	// id is what the API is called with, label is what messages show
+	type groupTarget struct{ id, label string }
+	allGroups := []groupTarget{}
 	repoData := []Repo{}
 	longFetch := false
 
@@ -69,26 +71,32 @@ func (c Gitlab) GetOrgRepos(targetOrg string) ([]Repo, error) {
 			return nil, fmt.Errorf("error getting groups error: %v", err)
 		}
 
-		allGroups = append(allGroups, grps...)
+		// Top level groups are fetched by numeric ID, see
+		// https://github.com/gabrie30/ghorg/issues/399. The full path is only
+		// kept so messages name the group.
+		for _, g := range grps {
+			id := strconv.FormatInt(g.ID, 10)
+			allGroups = append(allGroups, groupTarget{id: id, label: fmt.Sprintf("%s (%s)", g.FullPath, id)})
+		}
 
 	} else {
-		allGroups = append(allGroups, targetOrg)
+		allGroups = append(allGroups, groupTarget{id: targetOrg, label: targetOrg})
 	}
 
-	// In all-groups mode allGroups holds numeric IDs, not names. The group
-	// regexes are applied in filter(), which matches the full project path.
+	// The group regexes are not applied to allGroups. They are applied in
+	// filter(), which matches the full project path.
 	for i, group := range allGroups {
 		if longFetch {
 			spinningSpinner.Stop()
 			if i == 0 {
 				fmt.Println("")
 			}
-			msg := fmt.Sprintf("fetching repos for group: %v", group)
+			msg := fmt.Sprintf("fetching repos for group: %v", group.label)
 			colorlog.PrintInfo(msg)
 		}
-		repos, err := c.GetGroupRepos(group)
+		repos, err := c.GetGroupRepos(group.id)
 		if err != nil {
-			return nil, fmt.Errorf("error fetching repos for group '%s', error: %v", group, err)
+			return nil, fmt.Errorf("error fetching repos for group '%s', error: %v", group.label, err)
 		}
 
 		repoData = append(repoData, repos...)
@@ -127,8 +135,8 @@ func dedupeReposByCloneURL(repos []Repo) []Repo {
 	return deduped
 }
 
-// GetTopLevelGroups all top level org groups with parallel pagination
-func (c Gitlab) GetTopLevelGroups() ([]string, error) {
+// GetTopLevelGroups returns all top level groups, fetching pages in parallel
+func (c Gitlab) GetTopLevelGroups() ([]*gitlab.Group, error) {
 	opt := &gitlab.ListGroupsOptions{
 		ListOptions: gitlab.ListOptions{
 			PerPage: int64(perPage),
@@ -146,11 +154,7 @@ func (c Gitlab) GetTopLevelGroups() ([]string, error) {
 
 	// If only one page, return immediately
 	if resp.TotalPages <= 1 {
-		allGroups := make([]string, 0, len(groups))
-		for _, g := range groups {
-			allGroups = append(allGroups, strconv.FormatInt(int64(g.ID), 10))
-		}
-		return allGroups, nil
+		return groups, nil
 	}
 
 	// Multiple pages - fetch remaining pages in parallel
@@ -506,6 +510,16 @@ func (c Gitlab) filter(group string, ps []*gitlab.Project) []Repo {
 
 	isSubgroup := strings.Contains(group, "/")
 
+	// Compile the group regexes once per page of projects. cmd validates them
+	// before any API calls, so MustCompile only panics if that check is skipped.
+	var groupMatchRe, groupExcludeRe *regexp.Regexp
+	if regex := os.Getenv("GHORG_GITLAB_GROUP_MATCH_REGEX"); regex != "" {
+		groupMatchRe = regexp.MustCompile(regex)
+	}
+	if regex := os.Getenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX"); regex != "" {
+		groupExcludeRe = regexp.MustCompile(regex)
+	}
+
 	for _, p := range ps {
 
 		if os.Getenv("GHORG_SKIP_ARCHIVED") == "true" {
@@ -525,21 +539,13 @@ func (c Gitlab) filter(group string, ps []*gitlab.Project) []Repo {
 		}
 
 		// Apply GitLab group match regex to repository path (include only matching)
-		if os.Getenv("GHORG_GITLAB_GROUP_MATCH_REGEX") != "" {
-			regex := os.Getenv("GHORG_GITLAB_GROUP_MATCH_REGEX")
-			re := regexp.MustCompile(regex)
-			if !re.MatchString(p.PathWithNamespace) {
-				continue // Skip this repository as it does not match the include pattern
-			}
+		if groupMatchRe != nil && !groupMatchRe.MatchString(p.PathWithNamespace) {
+			continue
 		}
 
 		// Apply GitLab group exclude regex to repository path
-		if os.Getenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX") != "" {
-			regex := os.Getenv("GHORG_GITLAB_GROUP_EXCLUDE_MATCH_REGEX")
-			re := regexp.MustCompile(regex)
-			if re.MatchString(p.PathWithNamespace) {
-				continue // Skip this repository as it matches the exclude pattern
-			}
+		if groupExcludeRe != nil && groupExcludeRe.MatchString(p.PathWithNamespace) {
+			continue
 		}
 
 		r := Repo{}
