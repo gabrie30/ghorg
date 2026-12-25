@@ -401,13 +401,6 @@ func (c Gitlab) GetUserRepos(targetUsername string) ([]Repo, error) {
 	cloneData := []Repo{}
 	targetUsers := []string{}
 
-	projectOpts := &gitlab.ListProjectsOptions{
-		ListOptions: gitlab.ListOptions{
-			PerPage: int64(perPage),
-			Page:    1,
-		},
-	}
-
 	userOpts := &gitlab.ListUsersOptions{
 		ListOptions: gitlab.ListOptions{
 			PerPage: int64(perPage),
@@ -442,13 +435,19 @@ func (c Gitlab) GetUserRepos(targetUsername string) ([]Repo, error) {
 	}
 
 	for _, targetUser := range targetUsers {
+		projectOpts := &gitlab.ListProjectsOptions{
+			ListOptions: gitlab.ListOptions{
+				PerPage: int64(perPage),
+				Page:    1,
+			},
+		}
+
 		for {
 			// Get the first page with projects.
 			ps, resp, err := c.Projects.ListUserProjects(targetUser, projectOpts)
 			if err != nil {
-				spinningSpinner.Stop()
-				colorlog.PrintError(fmt.Sprintf("Error getting repo for user: %v", targetUser))
-				continue
+				// Do not go on with a partial list, --prune would delete the missing repos
+				return nil, fmt.Errorf("error fetching repos for user '%s', error: %v", targetUser, err)
 			}
 
 			// filter from all the projects we've found so far.
@@ -460,7 +459,7 @@ func (c Gitlab) GetUserRepos(targetUsername string) ([]Repo, error) {
 			}
 
 			// Update the page number to get the next page.
-			userOpts.Page = resp.NextPage
+			projectOpts.Page = resp.NextPage
 		}
 	}
 

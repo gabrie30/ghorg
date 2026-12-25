@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -108,6 +110,73 @@ func TestGitlabGetSnippets_SCMData(t *testing.T) {
 	data := scmDataMap(t, snippets[0])
 	if data["id"] != float64(9) || data["visibility"] != "private" {
 		t.Errorf("Expected the GitLab snippet object, got %s", snippets[0].SCMData)
+	}
+}
+
+func TestGitlabGetUserRepos_Pagination(t *testing.T) {
+	const pages = 3
+	requests := 0
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v4/users", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `[{"id": 1, "username": "alice"}, {"id": 2, "username": "bob"}]`)
+	})
+	mux.HandleFunc("/api/v4/users/{user}/projects", func(w http.ResponseWriter, r *http.Request) {
+		if requests++; requests > 2*pages {
+			_, _ = fmt.Fprint(w, `[]`)
+			return
+		}
+		user, page := r.PathValue("user"), r.URL.Query().Get("page")
+		if page != fmt.Sprint(pages) {
+			next, _ := strconv.Atoi(page)
+			w.Header().Set("X-Next-Page", fmt.Sprint(next+1))
+		}
+		_, _ = fmt.Fprintf(w, `[{"id": 1, "name": "repo%[2]s", "path_with_namespace": "%[1]s/repo%[2]s"}]`, user, page)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	client, err := gitlab.NewClient("token", gitlab.WithBaseURL(server.URL))
+	if err != nil {
+		t.Fatalf("failed to create gitlab client: %v", err)
+	}
+
+	repos, err := Gitlab{Client: client}.GetUserRepos("all-users")
+	if err != nil {
+		t.Fatalf("GetUserRepos failed: %v", err)
+	}
+	got := []string{}
+	for _, r := range repos {
+		got = append(got, r.Path)
+	}
+	want := []string{"alice/repo1", "alice/repo2", "alice/repo3", "bob/repo1", "bob/repo2", "bob/repo3"}
+	if !slices.Equal(got, want) {
+		t.Errorf("Expected %v, got %v", want, got)
+	}
+}
+
+func TestGitlabGetUserRepos_Error(t *testing.T) {
+	requests := 0
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v4/users/{user}/projects", func(w http.ResponseWriter, r *http.Request) {
+		if requests++; requests > 1 {
+			_, _ = fmt.Fprint(w, `[]`)
+			return
+		}
+		http.Error(w, `{"message": "404 User Not Found"}`, http.StatusNotFound)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	client, err := gitlab.NewClient("token", gitlab.WithBaseURL(server.URL))
+	if err != nil {
+		t.Fatalf("failed to create gitlab client: %v", err)
+	}
+
+	if _, err := (Gitlab{Client: client}).GetUserRepos("alice"); err == nil {
+		t.Error("Expected an error when the projects of a user cannot be listed")
+	}
+	if requests != 1 {
+		t.Errorf("Expected 1 request, got %d", requests)
 	}
 }
 
