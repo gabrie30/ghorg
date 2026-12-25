@@ -107,6 +107,15 @@ GHORG_CONCURRENCY: 25
 # NOTE: When set to > 0, GHORG_CONCURRENCY is automatically set to 1
 GHORG_CLONE_DELAY_SECONDS: 0
 
+# Seconds to pause all git clones and pulls after a host answers HTTP 429 (rate limited), before retrying.
+# Codeberg, for example, allows about 20 clones or 40 pulls per IP every 2 minutes
+# flag (--rate-limit-wait-seconds) eg: --rate-limit-wait-seconds=60
+GHORG_RATE_LIMIT_WAIT_SECONDS: 120
+
+# Times to retry a clone or pull that a host answered with HTTP 429 (rate limited). 0 turns retrying off
+# flag (--rate-limit-retries) eg: --rate-limit-retries=10
+GHORG_RATE_LIMIT_RETRIES: 5
+
 # Create a shallow clone with a history truncated to the specified number of commits
 # https://git-scm.com/docs/git-clone#Documentation/git-clone.txt---depthltdepthgt
 # flag (--clone-depth) eg: --clone-depth=1

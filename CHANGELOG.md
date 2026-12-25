@@ -5,10 +5,12 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
 ## [1.11.20] - unreleased
 ### Added
+- `--rate-limit-wait-seconds` and `--rate-limit-retries` (`GHORG_RATE_LIMIT_WAIT_SECONDS`, `GHORG_RATE_LIMIT_RETRIES`) control how ghorg waits when a git host rate limits clones or pulls
 ### Changed
 ### Deprecated
 ### Removed
 ### Fixed
+- Clones and pulls that a git host rate limits with HTTP 429 now pause all git operations and retry, instead of failing with `exit status 128`. Codeberg allows about 20 clones per IP every 2 minutes, so most repos in a larger codeberg.org org failed to clone
 ### Security
 - Release archives now have GitHub build provenance attestations, see SECURITY.md to verify a download with `gh attestation verify`
 
