@@ -56,6 +56,8 @@ var (
 	cronTimerMinutes             string
 	recloneServerPort            string
 	cloneDelaySeconds            string
+	rateLimitWaitSeconds         string
+	rateLimitRetries             string
 	sshHostname                  string
 	includeSubmodules            bool
 	skipArchived                 bool
@@ -250,6 +252,10 @@ func getOrSetDefaults(envVar string) {
 			_ = os.Setenv(envVar, "25")
 		case "GHORG_CLONE_DELAY_SECONDS":
 			_ = os.Setenv(envVar, "0")
+		case "GHORG_RATE_LIMIT_WAIT_SECONDS":
+			_ = os.Setenv(envVar, "120")
+		case "GHORG_RATE_LIMIT_RETRIES":
+			_ = os.Setenv(envVar, "5")
 		case "GHORG_QUIET":
 			_ = os.Setenv(envVar, "false")
 		case "GHORG_STATS_ENABLED":
@@ -360,6 +366,8 @@ func InitConfig() {
 	getOrSetDefaults("GHORG_RECLONE_QUIET")
 	getOrSetDefaults("GHORG_CONCURRENCY")
 	getOrSetDefaults("GHORG_CLONE_DELAY_SECONDS")
+	getOrSetDefaults("GHORG_RATE_LIMIT_WAIT_SECONDS")
+	getOrSetDefaults("GHORG_RATE_LIMIT_RETRIES")
 	getOrSetDefaults("GHORG_INCLUDE_SUBMODULES")
 	getOrSetDefaults("GHORG_EXIT_CODE_ON_CLONE_INFOS")
 	getOrSetDefaults("GHORG_EXIT_CODE_ON_CLONE_ISSUES")
@@ -474,6 +482,8 @@ func init() {
 	cloneCmd.Flags().StringVarP(&baseURL, "base-url", "", "", "GHORG_SCM_BASE_URL - Base URL for self-hosted SCM instances. For GitHub Enterprise use format: https://github.example.com/api/v3. Required for self-hosted GitLab, Gitea, and GitHub")
 	cloneCmd.Flags().StringVarP(&concurrency, "concurrency", "", "", "GHORG_CONCURRENCY - Maximum number of concurrent clone operations (goroutines). Higher values speed up cloning but use more resources. (default: 25)")
 	cloneCmd.Flags().StringVarP(&cloneDelaySeconds, "clone-delay-seconds", "", "", "GHORG_CLONE_DELAY_SECONDS - Delay in seconds between each clone operation. Useful for rate limiting or reducing server load. Auto-sets concurrency to 1 when > 0 (default: 0)")
+	cloneCmd.Flags().StringVarP(&rateLimitWaitSeconds, "rate-limit-wait-seconds", "", "", "GHORG_RATE_LIMIT_WAIT_SECONDS - Seconds to pause all git clones and pulls after a host answers HTTP 429 (rate limited), before retrying (default: 120)")
+	cloneCmd.Flags().StringVarP(&rateLimitRetries, "rate-limit-retries", "", "", "GHORG_RATE_LIMIT_RETRIES - Times to retry a clone or pull that a host answered with HTTP 429 (rate limited). 0 turns retrying off (default: 5)")
 	cloneCmd.Flags().StringVarP(&cloneDepth, "clone-depth", "", "", "GHORG_CLONE_DEPTH - Create shallow clones with limited history (e.g., --clone-depth=1 for latest commit only). Reduces clone time and disk usage")
 	cloneCmd.Flags().StringVarP(&topics, "topics", "", "", "GHORG_TOPICS - Comma-separated list of GitHub/Gitea topics to filter repositories (e.g., --topics=docker,kubernetes). Only clones repos with matching topics")
 	cloneCmd.Flags().StringVarP(&outputDir, "output-dir", "", "", "GHORG_OUTPUT_DIR - Custom name for the directory where repositories will be cloned. (default: name of org/user being cloned)")

@@ -117,7 +117,7 @@ func cloneGitArgs(repo scm.Repo) []string {
 	return args
 }
 
-// cloneRetryDelays are sleeps before each retry after a failed git clone (three retries, two attempts total).
+// cloneRetryDelays are sleeps before each retry after a failed git clone (one retry, two attempts total).
 var cloneRetryDelays = []time.Duration{1 * time.Second}
 
 func (g GitClient) Clone(repo scm.Repo) error {
@@ -128,17 +128,19 @@ func (g GitClient) Clone(repo scm.Repo) error {
 		return printDebugCmd(cmd, repo)
 	}
 
+	removePartialClone := func() { _ = os.RemoveAll(repo.HostPath) }
 	maxAttempts := 1 + len(cloneRetryDelays)
 	var lastErr error
 	for attempt := 0; attempt < maxAttempts; attempt++ {
 		if attempt > 0 {
-			_ = os.RemoveAll(repo.HostPath)
+			removePartialClone()
 			time.Sleep(cloneRetryDelays[attempt-1])
 		}
-		cmd := exec.Command("git", args...)
-		lastErr = cmd.Run()
-		if lastErr == nil {
-			return nil
+		lastErr = runRemoteGit(repo, gitCommand("", args...), removePartialClone)
+		// a rate limited clone has already paused and retried, another attempt would only be refused again
+		var rateLimited *rateLimitError
+		if lastErr == nil || errors.As(lastErr, &rateLimited) {
+			return lastErr
 		}
 	}
 	return lastErr
@@ -214,12 +216,11 @@ func (g GitClient) Clean(repo scm.Repo) error {
 }
 
 func (g GitClient) UpdateRemote(repo scm.Repo) error {
-	cmd := exec.Command("git", "remote", "update")
-	cmd.Dir = repo.HostPath
+	newCmd := gitCommand(repo.HostPath, "remote", "update")
 	if os.Getenv("GHORG_DEBUG") != "" {
-		return printDebugCmd(cmd, repo)
+		return printDebugCmd(newCmd(), repo)
 	}
-	return cmd.Run()
+	return runRemoteGit(repo, newCmd, nil)
 }
 
 func (g GitClient) Pull(repo scm.Repo) error {
@@ -237,14 +238,12 @@ func (g GitClient) Pull(repo scm.Repo) error {
 		args[index] = fmt.Sprintf("--depth=%v", os.Getenv("GHORG_CLONE_DEPTH"))
 	}
 
-	cmd := exec.Command("git", args...)
-	cmd.Dir = repo.HostPath
-
+	newCmd := gitCommand(repo.HostPath, args...)
 	if os.Getenv("GHORG_DEBUG") != "" {
-		return printDebugCmd(cmd, repo)
+		return printDebugCmd(newCmd(), repo)
 	}
 
-	return cmd.Run()
+	return runRemoteGit(repo, newCmd, nil)
 }
 
 func (g GitClient) Reset(repo scm.Repo) error {
@@ -269,12 +268,11 @@ func (g GitClient) FetchAll(repo scm.Repo) error {
 		args = append(args, "--prune")
 	}
 
-	cmd := exec.Command("git", args...)
-	cmd.Dir = repo.HostPath
+	newCmd := gitCommand(repo.HostPath, args...)
 	if os.Getenv("GHORG_DEBUG") != "" {
-		return printDebugCmd(cmd, repo)
+		return printDebugCmd(newCmd(), repo)
 	}
-	return cmd.Run()
+	return runRemoteGit(repo, newCmd, nil)
 }
 
 func (g GitClient) Branch(repo scm.Repo) (string, error) {
@@ -328,12 +326,11 @@ func (g GitClient) FetchCloneBranch(repo scm.Repo) error {
 		args = append(args[:index+1], args[index:]...)
 		args[index] = fmt.Sprintf("--depth=%v", os.Getenv("GHORG_CLONE_DEPTH"))
 	}
-	cmd := exec.Command("git", args...)
-	cmd.Dir = repo.HostPath
+	newCmd := gitCommand(repo.HostPath, args...)
 	if os.Getenv("GHORG_DEBUG") != "" {
-		return printDebugCmd(cmd, repo)
+		return printDebugCmd(newCmd(), repo)
 	}
-	return cmd.Run()
+	return runRemoteGit(repo, newCmd, nil)
 }
 
 func (g GitClient) ShortStatus(repo scm.Repo) (string, error) {
