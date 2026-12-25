@@ -84,9 +84,10 @@ func (e *rateLimitError) Error() string {
 
 func (e *rateLimitError) Unwrap() error { return e.err }
 
-// remoteHost returns the host of repo's clone URL for messages. url.Hostname leaves out any credentials in the URL.
+// remoteHost returns the host of repo for messages. It reads URL, not CloneURL, because CloneURL can hold a token or
+// password, and url.Hostname leaves out any username in URL.
 func remoteHost(repo scm.Repo) string {
-	u, err := url.Parse(repo.CloneURL)
+	u, err := url.Parse(repo.URL)
 	if err != nil || u.Hostname() == "" {
 		return "the git host"
 	}

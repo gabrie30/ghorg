@@ -128,19 +128,25 @@ func TestRateLimitErrorMessage(t *testing.T) {
 
 func TestRemoteHost(t *testing.T) {
 	testCases := []struct {
-		cloneURL string
-		want     string
+		url  string
+		want string
 	}{
-		{cloneURL: "https://token@codeberg.org/ghorg/test.git", want: "codeberg.org"},
-		{cloneURL: "https://user:pass@gitlab.example.com:8443/group/repo.git", want: "gitlab.example.com"},
-		{cloneURL: "git@codeberg.org:ghorg/test.git", want: "the git host"},
-		{cloneURL: "", want: "the git host"},
+		{url: "https://codeberg.org/ghorg/test.git", want: "codeberg.org"},
+		{url: "https://user@bitbucket.org/workspace/repo.git", want: "bitbucket.org"},
+		{url: "https://user:pass@gitlab.example.com:8443/group/repo.git", want: "gitlab.example.com"},
+		{url: "git@codeberg.org:ghorg/test.git", want: "the git host"},
+		{url: "", want: "the git host"},
 	}
 
 	for _, tc := range testCases {
-		if got := remoteHost(scm.Repo{CloneURL: tc.cloneURL}); got != tc.want {
-			t.Errorf("remoteHost(%q) = %q, want %q", tc.cloneURL, got, tc.want)
+		if got := remoteHost(scm.Repo{URL: tc.url}); got != tc.want {
+			t.Errorf("remoteHost(%q) = %q, want %q", tc.url, got, tc.want)
 		}
+	}
+
+	// CloneURL can hold credentials, so it is never read for messages
+	if got := remoteHost(scm.Repo{CloneURL: "https://token@codeberg.org/ghorg/test.git"}); got != "the git host" {
+		t.Errorf("Expected remoteHost to ignore CloneURL, got %q", got)
 	}
 }
 
@@ -237,7 +243,7 @@ func TestCloneGivesUpAfterRateLimitRetries(t *testing.T) {
 	srv := newRateLimitServer(t, origin)
 	srv.refuse.Store(-1)
 
-	err := NewGit().Clone(scm.Repo{CloneURL: srv.url, HostPath: filepath.Join(t.TempDir(), "clone")})
+	err := NewGit().Clone(scm.Repo{CloneURL: srv.url, URL: srv.url, HostPath: filepath.Join(t.TempDir(), "clone")})
 
 	var rateLimited *rateLimitError
 	if !errors.As(err, &rateLimited) {

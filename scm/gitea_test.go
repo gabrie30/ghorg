@@ -6,10 +6,42 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"code.gitea.io/sdk/gitea"
 )
+
+// TestGitea_PrivateRepoURLHasNoToken checks that only CloneURL carries the
+// token. ghorg prints URL and sets it as the remote of each clone, so a token
+// there would end up in logs and in .git/config.
+func TestGitea_PrivateRepoURLHasNoToken(t *testing.T) {
+	t.Setenv("GHORG_CLONE_PROTOCOL", "https")
+	t.Setenv("GHORG_CLONE_WIKI", "true")
+	t.Setenv("GHORG_TOPICS", "")
+	t.Setenv("GHORG_SKIP_ARCHIVED", "false")
+	t.Setenv("GHORG_SKIP_FORKS", "false")
+
+	rp := mockGiteaRepository(1, "private-repo")
+	rp.Private = true
+	rp.HasWiki = true
+
+	repos, err := Gitea{token: "secret-token"}.filter([]*gitea.Repository{rp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repos) != 2 {
+		t.Fatalf("Expected the repo and its wiki, got %d entries", len(repos))
+	}
+	for _, r := range repos {
+		if !strings.Contains(r.CloneURL, "secret-token@") {
+			t.Errorf("Expected CloneURL to carry the token, got %q", r.CloneURL)
+		}
+		if strings.Contains(r.URL, "secret-token") {
+			t.Errorf("Expected URL without the token, got %q", r.URL)
+		}
+	}
+}
 
 // mockGiteaRepository creates a mock Gitea repository for testing
 func mockGiteaRepository(id int64, name string) *gitea.Repository {

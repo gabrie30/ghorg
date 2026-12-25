@@ -214,7 +214,8 @@ func (c Gitea) filter(rps []*gitea.Repository) (repoData []Repo, err error) {
 				cloneURL = c.addTokenToCloneURL(cloneURL, c.token)
 			}
 			r.CloneURL = cloneURL
-			r.URL = cloneURL
+			// URL is printed and set as the remote of the clone, so it must not hold the token
+			r.URL = rp.CloneURL
 			repoData = append(repoData, r)
 		} else {
 			r.CloneURL = ReplaceSSHHostname(rp.SSHURL, os.Getenv("GHORG_SSH_HOSTNAME"))
