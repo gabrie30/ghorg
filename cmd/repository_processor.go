@@ -344,20 +344,20 @@ func (rp *RepositoryProcessor) handleExistingRepository(repo *scm.Repo, action *
 	err = rp.git.SetOrigin(*repo)
 	if err != nil {
 		rp.addError(fmt.Sprintf("Problem resetting remote: %s Error: %v", repo.Name, err))
-		return false
+		success = false
 	}
 
-	// Return success after ensuring tokens are stripped
-	if !success {
-		return false
-	}
-
-	// Restore original branch if protect-local is enabled and we were on a different branch
+	// Restore original branch if protect-local is enabled and we were on a different branch, even
+	// after a failure: a failed pull or LFS fetch leaves the clone branch checked out
 	if shouldRestoreBranch {
 		err = rp.git.CheckoutBranch(*repo, originalBranch)
 		if err != nil {
 			rp.addInfo(fmt.Sprintf("Could not restore branch %s on %s: %v", originalBranch, repo.Name, err))
 		}
+	}
+
+	if !success {
+		return false
 	}
 
 	rp.mutex.Lock()

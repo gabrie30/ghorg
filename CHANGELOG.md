@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 - `--gitlab-group-match-regex` finding no repos with `all-groups`, and `--gitlab-group-exclude-match-regex` excluding groups by their numeric ID; both now only match project paths; thanks @ksuvar
 - An invalid `--match-regex`, `--exclude-match-regex`, `--gitlab-group-match-regex` or `--gitlab-group-exclude-match-regex` now stops ghorg with an error naming the setting before anything is fetched, instead of a panic
 - Spaces around a line in the `ghorgonly`, `ghorgignore` and target repos files no longer keep it from matching
+- `--protect-local` leaving a repo on the default branch when the pull or the Git LFS fetch failed; the branch you had checked out is now restored in that case too
 ### Security
 - Release archives now have GitHub build provenance attestations, see SECURITY.md to verify a download with `gh attestation verify`
 - Gitea and Codeberg private and internal repos cloned over https no longer keep the token in the `origin` remote in `.git/config`, or print it in messages such as `Success cloning` and `--dry-run` output. Running ghorg again resets the remote of clones it updates. Rotate tokens used with earlier versions if those clones or logs were shared
