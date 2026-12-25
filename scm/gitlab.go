@@ -606,8 +606,8 @@ func (c Gitlab) filter(group string, ps []*gitlab.Project) []Repo {
 			// wiki needs name for gitlab name collisions
 			wiki.Name = p.Name
 			wiki.IsWiki = true
-			wiki.CloneURL = strings.Replace(r.CloneURL, ".git", ".wiki.git", 1)
-			wiki.URL = strings.Replace(r.URL, ".git", ".wiki.git", 1)
+			wiki.CloneURL = wikiURL(r.CloneURL)
+			wiki.URL = wikiURL(r.URL)
 			wiki.CloneBranch = "master"
 			wiki.Path = fmt.Sprintf("%s%s", path, ".wiki")
 			wiki.SCMData = r.SCMData

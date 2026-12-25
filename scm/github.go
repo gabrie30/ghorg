@@ -259,8 +259,8 @@ func (c Github) filter(allRepos []*github.Repository) []Repo {
 		if ghRepo.GetHasWiki() && os.Getenv("GHORG_CLONE_WIKI") == "true" {
 			wiki := Repo{}
 			wiki.IsWiki = true
-			wiki.CloneURL = strings.Replace(r.CloneURL, ".git", ".wiki.git", 1)
-			wiki.URL = strings.Replace(r.URL, ".git", ".wiki.git", 1)
+			wiki.CloneURL = wikiURL(r.CloneURL)
+			wiki.URL = wikiURL(r.URL)
 			wiki.CloneBranch = "master"
 			wiki.Path = fmt.Sprintf("%s%s", r.Name, ".wiki")
 			wiki.SCMData = r.SCMData

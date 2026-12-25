@@ -5,6 +5,10 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	giteapkg "code.gitea.io/sdk/gitea"
+	ghpkg "github.com/google/go-github/v72/github"
+	gitlabpkg "gitlab.com/gitlab-org/api/client-go"
 )
 
 func TestRepoJSONContract(t *testing.T) {
@@ -181,4 +185,36 @@ func TestSCMData(t *testing.T) {
 			tt.Errorf("unexpected scm_data: %s", got)
 		}
 	})
+}
+
+func TestWikiURLs(t *testing.T) {
+	t.Setenv("GHORG_CLONE_WIKI", "true")
+
+	for _, tc := range []struct{ url, want string }{
+		{"https://example.com/acme/repo.git", "https://example.com/acme/repo.wiki.git"},
+		{"https://example.com/acme/acme.github.io.git", "https://example.com/acme/acme.github.io.wiki.git"},
+		{"git@code.gitlab.example.com:acme/repo.git", "git@code.gitlab.example.com:acme/repo.wiki.git"},
+	} {
+		t.Run(tc.url, func(t *testing.T) {
+			githubRepos := Github{}.filter([]*ghpkg.Repository{{
+				Name: ghpkg.Ptr("repo"), HasWiki: ghpkg.Ptr(true), SSHURL: &tc.url, CloneURL: &tc.url, DefaultBranch: ghpkg.Ptr("main"),
+			}})
+			gitlabRepos := Gitlab{}.filter("acme", []*gitlabpkg.Project{{
+				Name: "repo", PathWithNamespace: "acme/repo", SSHURLToRepo: tc.url, WikiAccessLevel: gitlabpkg.EnabledAccessControl,
+			}})
+			giteaRepos, err := Gitea{}.filter([]*giteapkg.Repository{{Name: "repo", HasWiki: true, SSHURL: tc.url}})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			for scm, repos := range map[string][]Repo{"github": githubRepos, "gitlab": gitlabRepos, "gitea": giteaRepos} {
+				if len(repos) != 2 {
+					t.Fatalf("%s: expected repo and wiki, got %d entries", scm, len(repos))
+				}
+				if repos[1].URL != tc.want || repos[1].CloneURL != tc.want {
+					t.Errorf("%s: got wiki URL %q and clone URL %q, want %q", scm, repos[1].URL, repos[1].CloneURL, tc.want)
+				}
+			}
+		})
+	}
 }
