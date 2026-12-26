@@ -388,6 +388,19 @@ func TestRepositoryFilter_FilterByGhorgonly(t *testing.T) {
 			},
 		},
 		{
+			name:        "ignores spaces around patterns and blank lines",
+			onlyContent: "api-gateway \n  \n\tuser-service\n",
+			repos: []scm.Repo{
+				{Name: "api-gateway", URL: "https://github.com/org/api-gateway"},
+				{Name: "user-service", URL: "https://github.com/org/user-service"},
+				{Name: "frontend", URL: "https://github.com/org/frontend"},
+			},
+			expectedRepos: []scm.Repo{
+				{Name: "api-gateway", URL: "https://github.com/org/api-gateway"},
+				{Name: "user-service", URL: "https://github.com/org/user-service"},
+			},
+		},
+		{
 			name:        "includes multiple patterns",
 			onlyContent: "api\nservice",
 			repos: []scm.Repo{
