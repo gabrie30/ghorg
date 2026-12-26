@@ -606,8 +606,8 @@ func readTargetReposFile() ([]string, error) {
 	var lines []string
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
-		if scanner.Text() != "" {
-			lines = append(lines, scanner.Text())
+		if line := strings.TrimSpace(scanner.Text()); line != "" {
+			lines = append(lines, line)
 		}
 	}
 	return lines, scanner.Err()
@@ -623,8 +623,8 @@ func readGhorgIgnore() ([]string, error) {
 	var lines []string
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
-		if scanner.Text() != "" {
-			lines = append(lines, scanner.Text())
+		if line := strings.TrimSpace(scanner.Text()); line != "" {
+			lines = append(lines, line)
 		}
 	}
 	return lines, scanner.Err()
@@ -640,8 +640,8 @@ func readGhorgOnly() ([]string, error) {
 	var lines []string
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
-		if scanner.Text() != "" {
-			lines = append(lines, scanner.Text())
+		if line := strings.TrimSpace(scanner.Text()); line != "" {
+			lines = append(lines, line)
 		}
 	}
 	return lines, scanner.Err()
