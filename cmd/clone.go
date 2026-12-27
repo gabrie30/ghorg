@@ -867,6 +867,8 @@ func CloneAllRepos(git git.Gitter, cloneTargets []scm.Repo) {
 	// Filters the SCM clients apply (--topics, --skip-archived, --skip-forks) run
 	// before this, so prune still removes the repos they leave out.
 	remoteTargets := append([]scm.Repo(nil), cloneTargets...)
+	// Filters report in cloneInfos, such as a --target-repos-path name with no repo
+	cloneInfos = nil
 	cloneTargets = filter.ApplyAllFilters(cloneTargets)
 
 	totalResourcesToClone, reposToCloneCount, snippetToCloneCount, wikisToCloneCount, gistsToCloneCount := getCloneableInventory(cloneTargets)
@@ -963,7 +965,7 @@ func CloneAllRepos(git git.Gitter, cloneTargets []scm.Repo) {
 	}
 
 	// Update global error/info arrays for backward compatibility
-	cloneInfos = stats.CloneInfos
+	cloneInfos = append(cloneInfos, stats.CloneInfos...)
 	cloneErrors = stats.CloneErrors
 
 	printRemainingMessages()
@@ -984,7 +986,7 @@ func CloneAllRepos(git git.Gitter, cloneTargets []scm.Repo) {
 	}
 
 	var pruneCount int
-	cloneInfosCount := len(stats.CloneInfos)
+	cloneInfosCount := len(cloneInfos)
 	cloneErrorsCount := len(stats.CloneErrors)
 	allReposToCloneCount := len(cloneTargets)
 	// Now, clean up local repos that don't exist in remote, if prune flag is set
