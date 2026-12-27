@@ -1268,6 +1268,46 @@ func TestWriteGhorgStats_WithTiming(t *testing.T) {
 	}
 }
 
+func TestWriteGhorgStats_NewHeaderFileHasOneHeader(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+
+	dir, err := os.MkdirTemp("", "ghorg_stats_new_header_test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+
+	_ = os.Setenv("GHORG_ABSOLUTE_PATH_TO_CLONE_TO", dir)
+
+	// A stats file left by a version of ghorg with other columns
+	if err := os.WriteFile(getGhorgStatsFilePath(), []byte("datetime,clonePath\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		if err := writeGhorgStats("2023-12-01 15:04:05", 1, 1, 0, 0, 0, 0, 0, 0, 1, false); err != nil {
+			t.Fatalf("writeGhorgStats returned error: %v", err)
+		}
+	}
+
+	matches, err := filepath.Glob(filepath.Join(dir, "ghorg_stats_new_header_*.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 1 {
+		t.Fatalf("Expected one new header stats file, got %v", matches)
+	}
+
+	content, err := os.ReadFile(matches[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(content)), "\n")
+	if len(lines) != 3 || strings.Count(string(content), "datetime,") != 1 {
+		t.Errorf("Expected one header and two rows, got:\n%s", content)
+	}
+}
+
 func TestCommandTiming_IncludesFullDuration(t *testing.T) {
 	defer UnsetEnv("GHORG_")()
 	dir, err := os.MkdirTemp("", "ghorg_test_full_timing")
