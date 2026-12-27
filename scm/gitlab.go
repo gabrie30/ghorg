@@ -36,7 +36,8 @@ func (Gitlab) GetType() string {
 }
 
 func (Gitlab) rootLevelSnippet(url string) bool {
-	baseURL := os.Getenv("GHORG_SCM_BASE_URL")
+	// A base url from conf.yaml or the environment ends with a slash
+	baseURL := strings.TrimSuffix(os.Getenv("GHORG_SCM_BASE_URL"), "/")
 	if baseURL != "" {
 		customSnippetPattern := regexp.MustCompile(`^` + baseURL + `/-/snippets/\d+$`)
 		return customSnippetPattern.MatchString(url)
