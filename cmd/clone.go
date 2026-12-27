@@ -1080,15 +1080,18 @@ func writeGhorgStats(date string, allReposToCloneCount, cloneCount, pulledCount,
 		if existingHeader+"\n" != header {
 			hashedHeader := fmt.Sprintf("%x", sha256.Sum256([]byte(header)))
 			newHeaderFilePath := filepath.Join(os.Getenv("GHORG_ABSOLUTE_PATH_TO_CLONE_TO"), fmt.Sprintf("ghorg_stats_new_header_%s.csv", hashedHeader))
-			// Create a new file with the new header
+			// Create a new file with the new header, or append to the one an earlier run created
+			_, statErr := os.Stat(newHeaderFilePath)
 			file, err = os.OpenFile(newHeaderFilePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 			if err != nil {
 				colorlog.PrintError(fmt.Sprintf("Error creating new header stats file: %v", err))
 				return err
 			}
-			if _, err := file.WriteString(header); err != nil {
-				colorlog.PrintError(fmt.Sprintf("Error writing new header to GHORG_STATS file: %v", err))
-				return err
+			if os.IsNotExist(statErr) {
+				if _, err := file.WriteString(header); err != nil {
+					colorlog.PrintError(fmt.Sprintf("Error writing new header to GHORG_STATS file: %v", err))
+					return err
+				}
 			}
 		} else {
 			// Open the existing file in append mode
