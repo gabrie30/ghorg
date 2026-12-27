@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sort"
@@ -69,10 +68,6 @@ func (c Github) GetOrgRepos(targetOrg string) ([]Repo, error) {
 
 // GetUserRepos gets user repos with parallel pagination for performance
 func (c Github) GetUserRepos(targetUser string) ([]Repo, error) {
-	if os.Getenv("GHORG_SCM_BASE_URL") != "" {
-		c.BaseURL, _ = url.Parse(os.Getenv("GHORG_SCM_BASE_URL"))
-	}
-
 	c.SetTokensUsername()
 
 	spinningSpinner.Start()
