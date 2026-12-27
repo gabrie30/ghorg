@@ -305,6 +305,37 @@ func TestCloneEmptyRepo(t *testing.T) {
 	}
 }
 
+func TestCloneReportsMissingTargetRepos(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+	dir, err := os.MkdirTemp("", "ghorg_test_missing_target")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+
+	targets, err := createTempFileWithContent("present\nmissing\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Remove(targets.Name()) }()
+
+	_ = os.Setenv("GHORG_ABSOLUTE_PATH_TO_CLONE_TO", dir)
+	setOuputDirAbsolutePath()
+	_ = os.Setenv("GHORG_DONT_EXIT_UNDER_TEST", "true")
+	_ = os.Setenv("GHORG_CONCURRENCY", "1")
+	_ = os.Setenv("GHORG_TARGET_REPOS_PATH", targets.Name())
+
+	commandStartTime = time.Now()
+	CloneAllRepos(NewMockGit(), []scm.Repo{
+		{Name: "present", URL: "https://github.com/org/present.git", CloneBranch: "main"},
+	})
+
+	expected := []string{"Target in GHORG_TARGET_REPOS_PATH was not found in the org, repo: missing"}
+	if !reflect.DeepEqual(cloneInfos, expected) {
+		t.Errorf("Wrong cloneInfos, expected: %v, got: %v", expected, cloneInfos)
+	}
+}
+
 func TestMatchPrefix(t *testing.T) {
 	defer UnsetEnv("GHORG_")()
 	dir, err := os.MkdirTemp("", "ghorg_test_match_prefix")
