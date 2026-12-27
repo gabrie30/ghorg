@@ -472,3 +472,26 @@ func TestGitlabFilter_GroupMatchRegexWithAlternation(t *testing.T) {
 		t.Errorf("Expected %v, got %v", expected, result)
 	}
 }
+
+func TestGitlabCreateRepoSnippetCloneURL(t *testing.T) {
+	tests := []struct {
+		protocol string
+		repoURL  string
+		want     string
+	}{
+		{"ssh", "git@gitlab.com:group/repo.git", "git@gitlab.com:group/repo/snippets/9.git"},
+		{"ssh", "ssh://git@gitlab.example.com:2222/group/repo.git", "ssh://git@gitlab.example.com:2222/group/repo/snippets/9.git"},
+		{"https", "https://gitlab.com/user/user.gitlab.io.git", "https://gitlab.com/user/user.gitlab.io/snippets/9.git"},
+		{"https", "https://code.gitlab.example.com/group/repo.git", "https://code.gitlab.example.com/group/repo/snippets/9.git"},
+	}
+
+	for _, tt := range tests {
+		t.Setenv("GHORG_CLONE_PROTOCOL", tt.protocol)
+		t.Setenv("GHORG_SSH_HOSTNAME", "")
+		t.Setenv("GHORG_INSECURE_GITLAB_CLIENT", "")
+
+		if got := (Gitlab{}).createRepoSnippetCloneURL(tt.repoURL, "9"); got != tt.want {
+			t.Errorf("createRepoSnippetCloneURL(%q) = %q, want %q", tt.repoURL, got, tt.want)
+		}
+	}
+}
