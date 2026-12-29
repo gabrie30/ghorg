@@ -243,6 +243,36 @@ func TestGitlabGetSnippets_SCMData(t *testing.T) {
 	}
 }
 
+func TestGitlabGetSnippets_RootLevelBaseURLTrailingSlash(t *testing.T) {
+	mux := http.NewServeMux()
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	mux.HandleFunc("/api/v4/snippets/all", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprintf(w, `[{"id": 1, "title": "Root", "web_url": "%s/-/snippets/1"}]`, server.URL)
+	})
+
+	client, err := gitlab.NewClient("token", gitlab.WithBaseURL(server.URL))
+	if err != nil {
+		t.Fatalf("failed to create gitlab client: %v", err)
+	}
+
+	t.Setenv("GHORG_CLONE_SNIPPETS", "true")
+	t.Setenv("GHORG_CLONE_TYPE", "org")
+	t.Setenv("GHORG_CLONE_PROTOCOL", "https")
+	t.Setenv("GHORG_GITLAB_TOKEN", "token")
+	// the form the url has after it is read from conf.yaml
+	t.Setenv("GHORG_SCM_BASE_URL", server.URL+"/")
+
+	snippets, err := Gitlab{Client: client}.GetSnippets(nil, "all-groups")
+	if err != nil {
+		t.Fatalf("GetSnippets failed: %v", err)
+	}
+	if len(snippets) != 1 || !snippets[0].IsGitLabRootLevelSnippet {
+		t.Fatalf("Expected the root level snippet, got %+v", snippets)
+	}
+}
+
 func TestGitlabGetUserRepos_Pagination(t *testing.T) {
 	const pages = 3
 	requests := 0
@@ -470,5 +500,28 @@ func TestGitlabFilter_GroupMatchRegexWithAlternation(t *testing.T) {
 	expected := []string{"top/subgroup-2/app", "top/subgroup-5/app", "top/subgroup-8/app"}
 	if result := filterGitlabPaths(t, paths); !slices.Equal(result, expected) {
 		t.Errorf("Expected %v, got %v", expected, result)
+	}
+}
+
+func TestGitlabCreateRepoSnippetCloneURL(t *testing.T) {
+	tests := []struct {
+		protocol string
+		repoURL  string
+		want     string
+	}{
+		{"ssh", "git@gitlab.com:group/repo.git", "git@gitlab.com:group/repo/snippets/9.git"},
+		{"ssh", "ssh://git@gitlab.example.com:2222/group/repo.git", "ssh://git@gitlab.example.com:2222/group/repo/snippets/9.git"},
+		{"https", "https://gitlab.com/user/user.gitlab.io.git", "https://gitlab.com/user/user.gitlab.io/snippets/9.git"},
+		{"https", "https://code.gitlab.example.com/group/repo.git", "https://code.gitlab.example.com/group/repo/snippets/9.git"},
+	}
+
+	for _, tt := range tests {
+		t.Setenv("GHORG_CLONE_PROTOCOL", tt.protocol)
+		t.Setenv("GHORG_SSH_HOSTNAME", "")
+		t.Setenv("GHORG_INSECURE_GITLAB_CLIENT", "")
+
+		if got := (Gitlab{}).createRepoSnippetCloneURL(tt.repoURL, "9"); got != tt.want {
+			t.Errorf("createRepoSnippetCloneURL(%q) = %q, want %q", tt.repoURL, got, tt.want)
+		}
 	}
 }
