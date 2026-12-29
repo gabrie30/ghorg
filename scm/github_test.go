@@ -210,6 +210,45 @@ func TestGetOrgRepos_SCMData(t *testing.T) {
 	})
 }
 
+func TestGetUserRepos_EnterpriseBaseURL(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v3/user", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `{"login":"token-owner"}`)
+	})
+	mux.HandleFunc("/api/v3/users/octocat/repos", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `[{"name":"hello","ssh_url":"git@ghe.example.com:octocat/hello.git","owner":{"type":"User"}}]`)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	for _, env := range []string{
+		"GHORG_GITHUB_TOKEN", "GHORG_GITHUB_APP_PEM_PATH", "GHORG_GITHUB_TOKEN_FROM_GITHUB_APP",
+		"GHORG_GITHUB_USER_OPTION", "GHORG_GITHUB_FILTER_LANGUAGE", "GHORG_TOPICS", "GHORG_SKIP_ARCHIVED",
+		"GHORG_SKIP_FORKS", "GHORG_CLONE_WIKI", "GHORG_BRANCH", "GHORG_SSH_HOSTNAME",
+	} {
+		t.Setenv(env, "")
+	}
+	t.Setenv("GHORG_CLONE_PROTOCOL", "ssh")
+	// the URL of the instance, without /api/v3, as in `ghorg examples github`
+	t.Setenv("GHORG_SCM_BASE_URL", server.URL)
+
+	originalTokenUsername := tokenUsername
+	defer func() { tokenUsername = originalTokenUsername }()
+
+	client, err := Github{}.NewClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	repos, err := client.GetUserRepos("octocat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repos) != 1 || repos[0].Name != "hello" {
+		t.Errorf("expected the repo hello, got %+v", repos)
+	}
+}
+
 func TestFilterGists_SCMData(t *testing.T) {
 	enableSCMData(t)
 
