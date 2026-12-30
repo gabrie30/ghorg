@@ -573,6 +573,43 @@ func TestRepositoryProcessor_ProcessRepository_CrossPlatformPaths(t *testing.T) 
 	}
 }
 
+func TestRepositoryProcessor_ProcessRepository_ArchivedDir(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+
+	dir := t.TempDir()
+	outputDirAbsolutePath = dir
+
+	processor := NewRepositoryProcessor(NewExtendedMockGit())
+	collisions := map[string]bool{}
+
+	flat := scm.Repo{Name: "old", URL: "https://github.com/org/old.git", CloneBranch: "main", Path: "old", IsArchived: true}
+	active := scm.Repo{Name: "live", URL: "https://github.com/org/live.git", CloneBranch: "main", Path: "live"}
+
+	t.Setenv("GHORG_OUTPUT_DIR_ARCHIVED", "true")
+	processor.ProcessRepository(&flat, collisions, false, "old", 0)
+	processor.ProcessRepository(&active, collisions, false, "live", 1)
+	if got, want := flat.HostPath, filepath.Join(dir, "ghorg_archive", "old"); got != want {
+		t.Errorf("flat archived path = %s, want %s", got, want)
+	}
+	if got, want := active.HostPath, filepath.Join(dir, "live"); got != want {
+		t.Errorf("active path = %s, want %s", got, want)
+	}
+
+	t.Setenv("GHORG_PRESERVE_DIRECTORY_STRUCTURE", "true")
+	nested := scm.Repo{Name: "old", URL: "https://gitlab.com/group/subgroup/old.git", CloneBranch: "main", Path: "group/subgroup/old", IsArchived: true}
+	processor.ProcessRepository(&nested, collisions, false, "group/subgroup/old", 2)
+	if got, want := nested.HostPath, filepath.Join(dir, "ghorg_archive", "group", "subgroup", "old"); got != want {
+		t.Errorf("preserved archived path = %s, want %s", got, want)
+	}
+
+	t.Setenv("GHORG_SKIP_ARCHIVED", "true")
+	skipped := scm.Repo{Name: "old", URL: "https://github.com/org/old.git", CloneBranch: "main", Path: "old", IsArchived: true}
+	processor.ProcessRepository(&skipped, collisions, false, "old", 3)
+	if got, want := skipped.HostPath, filepath.Join(dir, "old"); got != want {
+		t.Errorf("skip-archived path = %s, want %s", got, want)
+	}
+}
+
 func TestRepositoryProcessor_ProcessRepository_GitLabSnippets(t *testing.T) {
 	defer UnsetEnv("GHORG_")()
 

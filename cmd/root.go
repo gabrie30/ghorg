@@ -61,6 +61,7 @@ var (
 	sshHostname                  string
 	includeSubmodules            bool
 	skipArchived                 bool
+	outputDirArchived            bool
 	skipForks                    bool
 	backup                       bool
 	noClean                      bool
@@ -181,6 +182,8 @@ func getOrSetDefaults(envVar string) {
 		case "GHORG_SCM_TYPE":
 			_ = os.Setenv(envVar, "github")
 		case "GHORG_SKIP_ARCHIVED":
+			_ = os.Setenv(envVar, "false")
+		case "GHORG_OUTPUT_DIR_ARCHIVED":
 			_ = os.Setenv(envVar, "false")
 		case "GHORG_INCLUDE_SUBMODULES":
 			_ = os.Setenv(envVar, "false")
@@ -338,6 +341,7 @@ func InitConfig() {
 	getOrSetDefaults("GHORG_SCM_TYPE")
 	getOrSetDefaults("GHORG_PRESERVE_SCM_HOSTNAME")
 	getOrSetDefaults("GHORG_SKIP_ARCHIVED")
+	getOrSetDefaults("GHORG_OUTPUT_DIR_ARCHIVED")
 	getOrSetDefaults("GHORG_SKIP_FORKS")
 	getOrSetDefaults("GHORG_NO_CLEAN")
 	getOrSetDefaults("GHORG_NO_TOKEN")
@@ -449,7 +453,8 @@ func init() {
 	cloneCmd.Flags().StringVarP(&bitbucketAPIEmail, "bitbucket-api-email", "", "", "GHORG_BITBUCKET_API_EMAIL - Bitbucket only: Email address for modern API token authentication. Use this instead of username for API tokens")
 	cloneCmd.Flags().StringVarP(&scmType, "scm", "s", "", "GHORG_SCM_TYPE - Source code management platform to clone from: github, gitlab, gitea, codeberg, bitbucket, sourcehut, or phorge (default: github)")
 	cloneCmd.Flags().StringVarP(&cloneType, "clone-type", "c", "", "GHORG_CLONE_TYPE - Target type to clone: 'org' for organization/group or 'user' for individual user repositories (default: org)")
-	cloneCmd.Flags().BoolVar(&skipArchived, "skip-archived", false, "GHORG_SKIP_ARCHIVED - Skip archived/read-only repositories during cloning. Supported on GitHub, GitLab, and Gitea")
+	cloneCmd.Flags().BoolVar(&skipArchived, "skip-archived", false, "GHORG_SKIP_ARCHIVED - Skip archived/read-only repositories during cloning. Supported on GitHub, GitLab, and Gitea. Takes precedence over --output-dir-archived")
+	cloneCmd.Flags().BoolVar(&outputDirArchived, "output-dir-archived", false, "GHORG_OUTPUT_DIR_ARCHIVED - Clone archived repositories into a ghorg_archive folder inside the output directory, so they stay out of the repos you use. With --preserve-dir the group's folders are kept inside ghorg_archive. Ignored when --skip-archived is set. GitHub, GitLab, Gitea, and Codeberg only")
 	cloneCmd.Flags().BoolVar(&noClean, "no-clean", false, "GHORG_NO_CLEAN - Only clone new repositories without running 'git clean' on existing ones. Use this to preserve local changes in already-cloned repos")
 	cloneCmd.Flags().BoolVar(&prune, "prune", false, "GHORG_PRUNE - Remove local repositories that no longer exist remotely. When used with --skip-archived, also removes archived repos locally. Prompts before deletion unless combined with --prune-no-confirm. With --protect-local, repositories with uncommitted changes, commits not on the remote, or stashes are not removed")
 	cloneCmd.Flags().BoolVar(&pruneNoConfirm, "prune-no-confirm", false, "GHORG_PRUNE_NO_CONFIRM - Skip confirmation prompts when pruning repositories. Use with caution as this will delete directories without asking")

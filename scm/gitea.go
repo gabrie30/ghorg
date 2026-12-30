@@ -196,6 +196,7 @@ func (c Gitea) filter(rps []*gitea.Repository) (repoData []Repo, err error) {
 		r := Repo{}
 		r.Path = rp.FullName
 		r.Name = rp.Name
+		r.IsArchived = rp.Archived
 		r.SCMData = scmData(rp)
 
 		if os.Getenv("GHORG_BRANCH") == "" {
@@ -226,6 +227,7 @@ func (c Gitea) filter(rps []*gitea.Repository) (repoData []Repo, err error) {
 		if rp.HasWiki && os.Getenv("GHORG_CLONE_WIKI") == "true" {
 			wiki := Repo{}
 			wiki.IsWiki = true
+			wiki.IsArchived = r.IsArchived
 			wiki.CloneURL = wikiURL(r.CloneURL)
 			wiki.URL = wikiURL(r.URL)
 			// Modern Gitea/Forgejo (e.g. Codeberg) wikis follow the repo's

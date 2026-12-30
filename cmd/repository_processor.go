@@ -167,7 +167,15 @@ func (rp *RepositoryProcessor) buildHostPath(repo scm.Repo, repoSlug string) str
 		return filepath.Join(outputDirAbsolutePath, repoSlug, repo.GitLabSnippetInfo.Title+"-"+repo.GitLabSnippetInfo.ID)
 	}
 
-	return filepath.Join(outputDirAbsolutePath, repoSlug)
+	return filepath.Join(outputDirAbsolutePath, archivedDir(repo), repoSlug)
+}
+
+// archivedDir is ghorg_archive when an archived repo is kept out of the main clone directory. --skip-archived wins, so a skipped repo never reaches here. With --preserve-dir the group's folders stay inside it. Wikis and snippets of an archived repo follow it.
+func archivedDir(repo scm.Repo) string {
+	if !repo.IsArchived || os.Getenv("GHORG_SKIP_ARCHIVED") == "true" || os.Getenv("GHORG_OUTPUT_DIR_ARCHIVED") != "true" {
+		return ""
+	}
+	return "ghorg_archive"
 }
 
 // shouldPruneUntouched determines if a repository should be pruned as untouched

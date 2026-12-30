@@ -42,6 +42,8 @@ type Repo struct {
 	// IsGitHubStar is set to true when a github repo is cloned because the user starred it.
 	// Starred repos come from many owners, so Path is owner/name and the folder is named owner_name.
 	IsGitHubStar bool `json:"is_github_star"`
+	// IsArchived is set when the SCM marks the repo archived. --output-dir-archived then clones it under ghorg_archive.
+	IsArchived bool `json:"is_archived"`
 	// GitLabSnippetInfo provides additional information when the thing we are cloning is a gitlab snippet
 	GitLabSnippetInfo GitLabSnippet `json:"gitlab_snippet_info"`
 	Commits           RepoCommits   `json:"commits"`

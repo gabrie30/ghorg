@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
 ## [1.11.20] - unreleased
 ### Added
+- `--output-dir-archived` (`GHORG_OUTPUT_DIR_ARCHIVED`) clones archived repos into a `ghorg_archive` folder inside the output directory. `--skip-archived` takes precedence. With `--preserve-dir` the group's folders are kept inside `ghorg_archive`. GitHub, GitLab, Gitea, and Codeberg only
 - `--github-user-option=stars` clones the repos a GitHub user has starred. They go into a `<user>_stars` folder, each in a folder named `<owner>_<repo>` because starred repos from different owners can share a name
 - `--rate-limit-wait-seconds` and `--rate-limit-retries` (`GHORG_RATE_LIMIT_WAIT_SECONDS`, `GHORG_RATE_LIMIT_RETRIES`) control how ghorg waits when a git host rate limits clones or pulls
 ### Changed

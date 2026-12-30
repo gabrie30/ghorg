@@ -331,6 +331,7 @@ func cloneFunc(cmd *cobra.Command, argz []string) {
 
 	syncBoolFlagToEnv(cmd, "preserve-scm-hostname", "GHORG_PRESERVE_SCM_HOSTNAME")
 	syncBoolFlagToEnv(cmd, "skip-archived", "GHORG_SKIP_ARCHIVED")
+	syncBoolFlagToEnv(cmd, "output-dir-archived", "GHORG_OUTPUT_DIR_ARCHIVED")
 	syncBoolFlagToEnv(cmd, "stats-enabled", "GHORG_STATS_ENABLED")
 	syncBoolFlagToEnv(cmd, "no-clean", "GHORG_NO_CLEAN")
 	syncBoolFlagToEnv(cmd, "prune", "GHORG_PRUNE")
@@ -1475,6 +1476,9 @@ func PrintConfigs() {
 	}
 	if os.Getenv("GHORG_SKIP_ARCHIVED") == "true" {
 		colorlog.PrintInfo("* Skip Archived : " + os.Getenv("GHORG_SKIP_ARCHIVED"))
+	}
+	if os.Getenv("GHORG_OUTPUT_DIR_ARCHIVED") == "true" {
+		colorlog.PrintInfo("* Archive Dir   : ghorg_archive")
 	}
 	if os.Getenv("GHORG_SKIP_FORKS") == "true" {
 		colorlog.PrintInfo("* Skip Forks    : " + os.Getenv("GHORG_SKIP_FORKS"))

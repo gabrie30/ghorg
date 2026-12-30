@@ -566,6 +566,7 @@ func (c Gitlab) filter(group string, ps []*gitlab.Project) []Repo {
 		r := Repo{}
 
 		r.Name = p.Name
+		r.IsArchived = p.Archived
 		r.ID = strconv.FormatInt(int64(p.ID), 10)
 
 		// Blank the runner registration token on a copy so it is not handed to a hook that may log its input
@@ -616,6 +617,7 @@ func (c Gitlab) filter(group string, ps []*gitlab.Project) []Repo {
 			// wiki needs name for gitlab name collisions
 			wiki.Name = p.Name
 			wiki.IsWiki = true
+			wiki.IsArchived = r.IsArchived
 			wiki.CloneURL = wikiURL(r.CloneURL)
 			wiki.URL = wikiURL(r.URL)
 			wiki.CloneBranch = "master"

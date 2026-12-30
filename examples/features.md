@@ -30,7 +30,7 @@ Easily overlooked flags that work across all SCM providers. Commands below omit 
 
 1. `--match-regex`/`--exclude-match-regex` and `--match-prefix`/`--exclude-match-prefix` filter repos by name
 
-1. `--skip-archived` and `--skip-forks` drop archived repos and forks (GitHub, GitLab, Gitea, and Codeberg only)
+1. `--skip-archived` and `--skip-forks` drop archived repos and forks (GitHub, GitLab, Gitea, and Codeberg only). `--output-dir-archived` instead keeps archived repos in a `ghorg_archive` folder inside the output directory; `--skip-archived` takes precedence
 
 1. `--topics` clones only repos tagged with at least one matching topic e.g. `--topics=docker,kubernetes` (GitHub, GitLab, Gitea, and Codeberg only)
 
