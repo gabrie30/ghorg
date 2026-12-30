@@ -61,7 +61,7 @@ var (
 	ErrIncorrectProtocolType = errors.New("GHORG_CLONE_PROTOCOL or --protocol must be one of https or ssh")
 
 	// ErrIncorrectGithubUserOptionValue indicates an incorrectly set GHORG_GITHUB_USER_OPTION value
-	ErrIncorrectGithubUserOptionValue = errors.New("GHORG_GITHUB_USER_OPTION or --github-user-option must be one of 'owner', 'member', or 'all' and is only available to be used when GHORG_CLONE_TYPE: user or --clone-type=user is set")
+	ErrIncorrectGithubUserOptionValue = errors.New("GHORG_GITHUB_USER_OPTION or --github-user-option must be one of 'owner', 'member', 'all', or 'stars' and is only available to be used when GHORG_CLONE_TYPE: user or --clone-type=user is set")
 
 	// ErrIncorrectRateLimitWaitSeconds indicates GHORG_RATE_LIMIT_WAIT_SECONDS is not a whole number of seconds
 	ErrIncorrectRateLimitWaitSeconds = errors.New("GHORG_RATE_LIMIT_WAIT_SECONDS or --rate-limit-wait-seconds must be a whole number of seconds, 0 or more")
@@ -587,7 +587,7 @@ func VerifyConfigsSetCorrectly() error {
 	}
 
 	if scmType == "github" && cloneType == "user" {
-		if githubUserOption != "owner" && githubUserOption != "all" && githubUserOption != "member" {
+		if githubUserOption != "owner" && githubUserOption != "all" && githubUserOption != "member" && githubUserOption != "stars" {
 			return ErrIncorrectGithubUserOptionValue
 		}
 	}
