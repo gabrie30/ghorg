@@ -510,9 +510,11 @@ GHORG_INSECURE_PHORGE_CLIENT: false
 # |A|Z|U|R|E| |D|E|V|O|P|S| |S|P|E|C|I|F|I|C|
 # +-+-+-+-+-+-+-+-+-+-+-+ +-+-+-+-+-+-+-+-+
 
-# Azure DevOps Services (https://dev.azure.com) and Azure DevOps Server.
+# Azure DevOps Services (https://dev.azure.com) and Azure DevOps Server 2022 or newer (API version 7.0).
 # Clone every Git repo in an organization with `ghorg clone <org> --scm=azuredevops`,
 # or one project with `ghorg clone <org>/<project> --scm=azuredevops --clone-type=user`.
+# On Server, GHORG_SCM_BASE_URL is the server root (https://ado.example.com/tfs) and the
+# target is the collection: `ghorg clone DefaultCollection`.
 
 # Add your Azure DevOps personal access token. It needs Code (Read).
 # The token is sent as the password of basic auth, with an empty username.

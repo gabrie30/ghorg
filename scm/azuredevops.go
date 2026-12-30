@@ -49,20 +49,7 @@ func (c AzureDevOps) listRepos(org, project string) ([]Repo, error) {
 	spinningSpinner.Start()
 	defer spinningSpinner.Stop()
 
-	var repos []Repo
-	continuation := ""
-	for {
-		page, next, err := c.queryPage(org, project, continuation)
-		if err != nil {
-			return nil, err
-		}
-		repos = append(repos, page...)
-		if next == "" {
-			break
-		}
-		continuation = next
-	}
-	return repos, nil
+	return c.query(org, project)
 }
 
 // NewClient creates an Azure DevOps client. Cloud defaults to https://dev.azure.com.
@@ -104,53 +91,56 @@ type azureRepo struct {
 	WebURL        string `json:"webUrl"`
 	DefaultBranch string `json:"defaultBranch"`
 	IsDisabled    bool   `json:"isDisabled"`
+	IsFork        bool   `json:"isFork"`
 	Project       struct {
 		Name string `json:"name"`
 	} `json:"project"`
 }
 
-func (c AzureDevOps) queryPage(org, project, continuation string) ([]Repo, string, error) {
+func (c AzureDevOps) query(org, project string) ([]Repo, error) {
 	scope := url.PathEscape(org)
 	if project != "" {
 		scope = scope + "/" + url.PathEscape(project)
 	}
-	endpoint := fmt.Sprintf("%s/%s/_apis/git/repositories?api-version=7.1", c.BaseURL, scope)
-	if continuation != "" {
-		endpoint += "&continuationToken=" + url.QueryEscape(continuation)
-	}
+	// 7.0 is the newest version Azure DevOps Server 2022 speaks. Services accepts it too.
+	endpoint := fmt.Sprintf("%s/%s/_apis/git/repositories?api-version=7.0", c.BaseURL, scope)
 
 	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	req.SetBasicAuth("", c.Token)
 	req.Header.Set("Accept", "application/json")
 
 	res, err := c.Client.Do(req)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	defer func() { _ = res.Body.Close() }()
 
 	if res.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(res.Body, 200))
-		return nil, "", fmt.Errorf("unexpected response code %d from azure devops: %q", res.StatusCode, string(body))
+		return nil, fmt.Errorf("unexpected response code %d from azure devops: %q", res.StatusCode, string(body))
 	}
 
 	var response struct {
 		Value []azureRepo `json:"value"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&response); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 
-	return c.filter(response.Value), res.Header.Get("X-Ms-Continuationtoken"), nil
+	return c.filter(response.Value), nil
 }
 
 func (c AzureDevOps) filter(repos []azureRepo) []Repo {
 	out := make([]Repo, 0, len(repos))
 	for _, rp := range repos {
 		if rp.IsDisabled {
+			colorlog.PrintInfo(fmt.Sprintf("Skipping disabled repo: %s/%s. With --prune its local clone is removed", rp.Project.Name, rp.Name))
+			continue
+		}
+		if os.Getenv("GHORG_SKIP_FORKS") == "true" && rp.IsFork {
 			continue
 		}
 

@@ -24,13 +24,15 @@ $HOME/ghorg
 
 ## Things to know
 
-1. Azure DevOps Services needs no `--base-url`; it defaults to `https://dev.azure.com`. Azure DevOps Server needs `--base-url`, for example `https://azuredevops.example.com/collection`. A server served over http also needs `--insecure-azuredevops-client`.
+1. Azure DevOps Services needs no `--base-url`; it defaults to `https://dev.azure.com`. For Azure DevOps Server, `--base-url` is the server root, for example `https://ado.example.com/tfs`, and the clone target is the collection: `ghorg clone DefaultCollection`. A server served over http also needs `--insecure-azuredevops-client`. The API version used is 7.0, which needs Azure DevOps Server 2022 or newer.
 
 1. The `--token` flag also accepts a path to a file containing the token e.g. `--token=~/.config/ghorg/azuredevops-token.txt`.
 
-1. An organization is cloned with `--clone-type=org`, the default. One project is cloned with `--clone-type=user` and the target `org/project`.
+1. An organization (or, on Server, a collection) is cloned with `--clone-type=org`, the default. One project is cloned with `--clone-type=user` and the target `org/project`, or `DefaultCollection/Project` on Server.
 
-1. Disabled repositories are left out. `--skip-archived` and `--skip-forks` have no meaning here: Azure DevOps does not report those on a Git repository.
+1. Repo names are only unique inside a project. Two projects that both have a repo named `docs` are cloned to `Platform_docs` and `Mobile_docs`. `--preserve-dir` keeps the project folders instead: `Platform/docs` and `Mobile/docs`.
+
+1. Disabled repositories are left out, and `--prune` then removes a local clone of a repo once it is disabled. `--skip-archived` has no meaning here. `--skip-forks` leaves out repositories Azure DevOps marks as forks.
 
 1. Running the same clone a second time will `git pull` and `git clean` every repo, overwriting local changes. If you work inside the clone directory use `--no-clean` or `--protect-local` (see [Don't miss these features](#dont-miss-these-features)).
 
@@ -54,10 +56,16 @@ $HOME/ghorg
     ghorg clone <org> --scm=azuredevops --protocol=ssh --token=XXXXXXX
     ```
 
-1. Clone from **Azure DevOps Server**
+1. Clone from **Azure DevOps Server**. The base URL is the server root and the target is the collection.
 
     ```
-    ghorg clone <org> --scm=azuredevops --base-url=https://azuredevops.example.com/collection --token=XXXXXXX
+    ghorg clone DefaultCollection --scm=azuredevops --base-url=https://ado.example.com/tfs --token=XXXXXXX
+    ```
+
+    One project on that server:
+
+    ```
+    ghorg clone DefaultCollection/Project --scm=azuredevops --clone-type=user --base-url=https://ado.example.com/tfs --token=XXXXXXX
     ```
 
 ## Don't Miss These Features

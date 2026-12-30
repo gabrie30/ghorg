@@ -1979,6 +1979,41 @@ func TestStarredReposUseStarsOutputDir(t *testing.T) {
 	}
 }
 
+func TestResolveHostPathsForAzureDevOps(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+	_ = os.Setenv("GHORG_SCM_TYPE", "azuredevops")
+
+	originalOutputDir := outputDirAbsolutePath
+	defer func() { outputDirAbsolutePath = originalOutputDir }()
+	outputDirAbsolutePath = t.TempDir()
+
+	repos := []scm.Repo{
+		{Name: "web.api", Path: "Platform/web.api", URL: "https://dev.azure.com/contoso/Platform/_git/web.api"},
+		{Name: "docs", Path: "Platform/docs", URL: "https://dev.azure.com/contoso/Platform/_git/docs"},
+		{Name: "docs", Path: "Mobile/docs", URL: "https://dev.azure.com/contoso/Mobile/_git/docs"},
+	}
+
+	tests := []struct {
+		preserveDir string
+		want        []string
+	}{
+		{"false", []string{"web.api", "Platform_docs", "Mobile_docs"}},
+		{"true", []string{"Platform/web.api", "Platform/docs", "Mobile/docs"}},
+	}
+
+	for _, tt := range tests {
+		t.Run("preserve dir "+tt.preserveDir, func(t *testing.T) {
+			_ = os.Setenv("GHORG_PRESERVE_DIRECTORY_STRUCTURE", tt.preserveDir)
+			for i, repo := range resolveHostPaths(repos) {
+				want := filepath.Join(outputDirAbsolutePath, filepath.FromSlash(tt.want[i]))
+				if repo.HostPath != want {
+					t.Errorf("repo %d: got HostPath %q, want %q", i, repo.HostPath, want)
+				}
+			}
+		})
+	}
+}
+
 func TestPhorgeAllReposUsesHostnameAsOutputDir(t *testing.T) {
 	defer UnsetEnv("GHORG_")()
 

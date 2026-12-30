@@ -205,8 +205,8 @@ Note: ghorg will respect the `XDG_CONFIG_HOME` [environment variable](https://wi
 
 1. Create a [personal access token](https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate) with Code (Read)
 1. Update `GHORG_AZUREDEVOPS_TOKEN` in your `ghorg/conf.yaml` or use the (--token, -t) flag or place it in a file and add the path to `GHORG_AZUREDEVOPS_TOKEN`.
-1. Update `GHORG_SCM_TYPE` to `azuredevops` in your `ghorg/conf.yaml` or via cli flags. Azure DevOps Server also needs `GHORG_SCM_BASE_URL`, for example `https://azuredevops.example.com/collection`. A server served over http additionally needs `--insecure-azuredevops-client`.
-1. Clone an organization with `ghorg clone <org>`, or one project with `ghorg clone <org>/<project> --clone-type=user`
+1. Update `GHORG_SCM_TYPE` to `azuredevops` in your `ghorg/conf.yaml` or via cli flags. Azure DevOps Server also needs `GHORG_SCM_BASE_URL` set to the server root, for example `https://ado.example.com/tfs`, and the clone target is the collection (`DefaultCollection`). A server served over http additionally needs `--insecure-azuredevops-client`. The API version used is 7.0, which needs Server 2022 or newer.
+1. Clone an organization with `ghorg clone <org>`, or one project with `ghorg clone <org>/<project> --clone-type=user`. On Server those are `ghorg clone DefaultCollection` and `ghorg clone DefaultCollection/Project --clone-type=user`
 
 > **For detailed examples, see [examples/azuredevops.md](https://github.com/gabrie30/ghorg/blob/master/examples/azuredevops.md)**
 
