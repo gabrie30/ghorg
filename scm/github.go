@@ -139,7 +139,7 @@ func (c Github) getStarredRepos(targetUser string, opt *github.ListOptions) ([]R
 
 	repos := repositoriesFromStarred(starred)
 	if resp.LastPage == 0 || resp.LastPage == 1 {
-		return c.filter(repos), nil
+		return c.filterRepos(repos, true), nil
 	}
 
 	for page := 2; page <= resp.LastPage; page++ {
@@ -152,7 +152,7 @@ func (c Github) getStarredRepos(targetUser string, opt *github.ListOptions) ([]R
 		repos = append(repos, repositoriesFromStarred(next)...)
 	}
 
-	return c.filter(repos), nil
+	return c.filterRepos(repos, true), nil
 }
 
 func repositoriesFromStarred(starred []*github.StarredRepository) []*github.Repository {
@@ -233,6 +233,12 @@ func (Github) addTokenToHTTPSCloneURL(url string, token string) string {
 }
 
 func (c Github) filter(allRepos []*github.Repository) []Repo {
+	return c.filterRepos(allRepos, false)
+}
+
+// filterRepos is filter for repos that can come from many owners when starred is true.
+// Their Path is then owner/name, so two starred repos with the same name get different folders.
+func (c Github) filterRepos(allRepos []*github.Repository, starred bool) []Repo {
 	var repoData []Repo
 
 	for _, ghRepo := range allRepos {
@@ -276,6 +282,12 @@ func (c Github) filter(allRepos []*github.Repository) []Repo {
 
 		r.Name = *ghRepo.Name
 		r.Path = r.Name
+		if starred {
+			r.IsGitHubStar = true
+			if owner := ghRepo.GetOwner().GetLogin(); owner != "" {
+				r.Path = owner + "/" + r.Name
+			}
+		}
 		r.SCMData = scmData(ghRepo)
 
 		if os.Getenv("GHORG_BRANCH") == "" {
@@ -301,10 +313,11 @@ func (c Github) filter(allRepos []*github.Repository) []Repo {
 		if ghRepo.GetHasWiki() && os.Getenv("GHORG_CLONE_WIKI") == "true" {
 			wiki := Repo{}
 			wiki.IsWiki = true
+			wiki.IsGitHubStar = r.IsGitHubStar
 			wiki.CloneURL = wikiURL(r.CloneURL)
 			wiki.URL = wikiURL(r.URL)
 			wiki.CloneBranch = "master"
-			wiki.Path = fmt.Sprintf("%s%s", r.Name, ".wiki")
+			wiki.Path = fmt.Sprintf("%s%s", r.Path, ".wiki")
 			wiki.SCMData = r.SCMData
 			repoData = append(repoData, wiki)
 		}

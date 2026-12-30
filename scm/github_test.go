@@ -92,6 +92,62 @@ func TestGetUserReposStars(t *testing.T) {
 	}
 }
 
+// Starred repos from different owners can share a name, so each one keeps its owner in Path
+func TestGetUserReposStarsKeepsOwnerInPath(t *testing.T) {
+	client, mux, _, teardown := setup()
+	defer teardown()
+
+	githubClient := Github{Client: client, perPage: 100}
+	for _, env := range []string{"GHORG_SKIP_ARCHIVED", "GHORG_SKIP_FORKS", "GHORG_TOPICS", "GHORG_GITHUB_FILTER_LANGUAGE", "GHORG_BRANCH", "GHORG_GITHUB_APP_PEM_PATH"} {
+		t.Setenv(env, "")
+	}
+	t.Setenv("GHORG_GITHUB_USER_OPTION", "stars")
+	t.Setenv("GHORG_CLONE_PROTOCOL", "https")
+	t.Setenv("GHORG_CLONE_WIKI", "true")
+
+	mux.HandleFunc("/users/octocat/starred", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `[
+			{"repo":{"id":1,"name":"dotfiles","owner":{"login":"alice"},"has_wiki":true,"clone_url":"https://example.com/alice/dotfiles.git","archived":false,"fork":false}},
+			{"repo":{"id":2,"name":"dotfiles","owner":{"login":"bob"},"clone_url":"https://example.com/bob/dotfiles.git","archived":false,"fork":false}}
+		]`)
+	})
+
+	repos, err := githubClient.GetUserRepos("octocat")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []struct {
+		path   string
+		isWiki bool
+	}{
+		{"alice/dotfiles", false},
+		{"alice/dotfiles.wiki", true},
+		{"bob/dotfiles", false},
+	}
+	if len(repos) != len(want) {
+		t.Fatalf("got %d repos, want %d: %+v", len(repos), len(want), repos)
+	}
+	for i, w := range want {
+		r := repos[i]
+		if r.Path != w.path || r.IsWiki != w.isWiki || !r.IsGitHubStar {
+			t.Errorf("repo %d: got Path=%q IsWiki=%v IsGitHubStar=%v, want Path=%q IsWiki=%v IsGitHubStar=true", i, r.Path, r.IsWiki, r.IsGitHubStar, w.path, w.isWiki)
+		}
+		// Name stays the repo name, --match-regex and --match-prefix match it
+		if !r.IsWiki && r.Name != "dotfiles" {
+			t.Errorf("repo %d: got Name=%q, want dotfiles", i, r.Name)
+		}
+	}
+
+	// Repos that are not starred keep a Path without the owner
+	name, owner, cloneURL := "dotfiles", "alice", "https://example.com/alice/dotfiles.git"
+	archived, fork := false, false
+	own := githubClient.filter([]*ghpkg.Repository{{Name: &name, Owner: &ghpkg.User{Login: &owner}, CloneURL: &cloneURL, Archived: &archived, Fork: &fork}})
+	if len(own) != 1 || own[0].Path != "dotfiles" || own[0].IsGitHubStar {
+		t.Errorf("filter() of a repo that is not starred: got %+v, want Path=dotfiles and IsGitHubStar=false", own)
+	}
+}
+
 func TestGetOrgRepos(t *testing.T) {
 	client, mux, _, teardown := setup()
 

@@ -566,6 +566,11 @@ func initialRepoSlug(repo scm.Repo) string {
 		// Gist folder names are pre-computed in filterGists from the primary filename
 		// (without extension, lowercased, with collision suffix appended when needed).
 		repoSlug = repo.Name
+	} else if repo.IsGitHubStar {
+		// Starred repos come from many owners and can share a name, so the folder is
+		// always named owner_name. Using it even without a collision keeps folder names
+		// stable when a repo with the same name is starred later.
+		repoSlug = strings.ReplaceAll(repo.Path, "/", "_")
 	} else if repo.IsGitLabSnippet && !repo.IsGitLabRootLevelSnippet {
 		repoSlug = getAppNameFromURL(repo.GitLabSnippetInfo.URLOfRepo)
 	} else if repo.IsGitLabRootLevelSnippet {
@@ -1642,6 +1647,11 @@ func setOutputDirName(argz []string) {
 			}
 			outputDirName = u.Hostname()
 		}
+	}
+
+	// Keep starred repos apart from the user's own repos, so --prune in one never removes the other
+	if os.Getenv("GHORG_SCM_TYPE") == "github" && os.Getenv("GHORG_CLONE_TYPE") == "user" && os.Getenv("GHORG_GITHUB_USER_OPTION") == "stars" {
+		outputDirName = outputDirName + "_stars"
 	}
 
 	if os.Getenv("GHORG_BACKUP") == "true" {

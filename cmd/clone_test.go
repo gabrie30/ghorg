@@ -1910,6 +1910,75 @@ func TestSetTokenFromFlag(t *testing.T) {
 	}
 }
 
+// Starred repos can share a name, so their folders include the owner. Clone, dry run and
+// prune all get their paths from resolveHostPaths.
+func TestResolveHostPathsForStarredRepos(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+	_ = os.Setenv("GHORG_SCM_TYPE", "github")
+
+	originalOutputDir := outputDirAbsolutePath
+	defer func() { outputDirAbsolutePath = originalOutputDir }()
+	outputDirAbsolutePath = t.TempDir()
+
+	repos := []scm.Repo{
+		{Name: "dotfiles", Path: "alice/dotfiles", URL: "https://github.com/alice/dotfiles.git", IsGitHubStar: true},
+		{Name: "dotfiles", Path: "bob/dotfiles", URL: "git@github.com:bob/dotfiles.git", IsGitHubStar: true},
+		{Path: "alice/dotfiles.wiki", URL: "https://github.com/alice/dotfiles.wiki.git", IsWiki: true, IsGitHubStar: true},
+		{Name: "tools", Path: "tools", URL: "https://github.com/octocat/tools.git"},
+	}
+
+	tests := []struct {
+		preserveDir string
+		want        []string
+	}{
+		{"false", []string{"alice_dotfiles", "bob_dotfiles", "alice_dotfiles.wiki", "tools"}},
+		{"true", []string{"alice/dotfiles", "bob/dotfiles", "alice/dotfiles.wiki", "tools"}},
+	}
+
+	for _, tt := range tests {
+		t.Run("preserve dir "+tt.preserveDir, func(t *testing.T) {
+			_ = os.Setenv("GHORG_PRESERVE_DIRECTORY_STRUCTURE", tt.preserveDir)
+			for i, repo := range resolveHostPaths(repos) {
+				want := filepath.Join(outputDirAbsolutePath, filepath.FromSlash(tt.want[i]))
+				if repo.HostPath != want {
+					t.Errorf("repo %d: got HostPath %q, want %q", i, repo.HostPath, want)
+				}
+			}
+		})
+	}
+}
+
+func TestStarredReposUseStarsOutputDir(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"stars", map[string]string{"GHORG_CLONE_TYPE": "user", "GHORG_GITHUB_USER_OPTION": "stars"}, "octocat_stars"},
+		{"stars backup", map[string]string{"GHORG_CLONE_TYPE": "user", "GHORG_GITHUB_USER_OPTION": "stars", "GHORG_BACKUP": "true"}, "octocat_stars_backup"},
+		{"owner", map[string]string{"GHORG_CLONE_TYPE": "user", "GHORG_GITHUB_USER_OPTION": "owner"}, "octocat"},
+		{"stars set for an org clone", map[string]string{"GHORG_CLONE_TYPE": "org", "GHORG_GITHUB_USER_OPTION": "stars"}, "octocat"},
+		{"output dir set", map[string]string{"GHORG_CLONE_TYPE": "user", "GHORG_GITHUB_USER_OPTION": "stars", "GHORG_OUTPUT_DIR": "my-stars"}, "my-stars"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			defer UnsetEnv("GHORG_")()
+			_ = os.Setenv("GHORG_SCM_TYPE", "github")
+			for k, v := range tt.env {
+				_ = os.Setenv(k, v)
+			}
+			originalOutputDirName := outputDirName
+			defer func() { outputDirName = originalOutputDirName }()
+			setOutputDirName([]string{"Octocat"})
+
+			if outputDirName != tt.want {
+				t.Errorf("got output dir %q, want %q", outputDirName, tt.want)
+			}
+		})
+	}
+}
+
 func TestPhorgeAllReposUsesHostnameAsOutputDir(t *testing.T) {
 	defer UnsetEnv("GHORG_")()
 

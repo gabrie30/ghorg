@@ -24,6 +24,7 @@ func TestRepoJSONContract(t *testing.T) {
 		IsGitLabSnippet:          true,
 		IsGitLabRootLevelSnippet: true,
 		IsGitHubGist:             true,
+		IsGitHubStar:             true,
 		GitLabSnippetInfo: GitLabSnippet{
 			ID:         "7",
 			Title:      "snippet title",
@@ -50,7 +51,7 @@ func TestRepoJSONContract(t *testing.T) {
 	expectedKeys := []string{
 		"id", "name", "host_path", "path", "url", "clone_url",
 		"clone_branch", "is_wiki", "is_gitlab_snippet",
-		"is_gitlab_root_level_snippet", "is_github_gist",
+		"is_gitlab_root_level_snippet", "is_github_gist", "is_github_star",
 		"gitlab_snippet_info", "commits",
 	}
 	for _, key := range expectedKeys {

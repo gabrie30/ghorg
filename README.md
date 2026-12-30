@@ -342,7 +342,7 @@ When the built-in filters aren't enough, point `--repo-filter-hook` (or `GHORG_R
 - A path without a separator, such as `filter.sh`, is looked up on `PATH`. Use `./filter.sh` or an absolute path for a local script.
 - `GHORG_DEBUG=true` prints the hook's input as indented JSON just before it runs. Debug output also contains your API token, both in ghorg's other debug lines and inside each `clone_url` when cloning over HTTPS, so keep it private.
 
-Each repo object has `id`, `name`, `host_path`, `path`, `url`, `clone_url`, `clone_branch`, `is_wiki`, `is_gitlab_snippet`, `is_gitlab_root_level_snippet`, `is_github_gist`, `gitlab_snippet_info`, `commits`, and `scm_data` when `--include-scm-data` is set.
+Each repo object has `id`, `name`, `host_path`, `path`, `url`, `clone_url`, `clone_branch`, `is_wiki`, `is_gitlab_snippet`, `is_gitlab_root_level_snippet`, `is_github_gist`, `is_github_star`, `gitlab_snippet_info`, `commits`, and `scm_data` when `--include-scm-data` is set.
 
 ##### `--include-scm-data` - filter on anything the SCM provider returns
 

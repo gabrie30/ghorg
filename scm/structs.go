@@ -39,6 +39,9 @@ type Repo struct {
 	IsGitLabRootLevelSnippet bool `json:"is_gitlab_root_level_snippet"`
 	// IsGitHubGist is set to true when the data is for a github gist
 	IsGitHubGist bool `json:"is_github_gist"`
+	// IsGitHubStar is set to true when a github repo is cloned because the user starred it.
+	// Starred repos come from many owners, so Path is owner/name and the folder is named owner_name.
+	IsGitHubStar bool `json:"is_github_star"`
 	// GitLabSnippetInfo provides additional information when the thing we are cloning is a gitlab snippet
 	GitLabSnippetInfo GitLabSnippet `json:"gitlab_snippet_info"`
 	Commits           RepoCommits   `json:"commits"`

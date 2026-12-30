@@ -5,6 +5,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
 ## [1.11.20] - unreleased
 ### Added
+- `--github-user-option=stars` clones the repos a GitHub user has starred. They go into a `<user>_stars` folder, each in a folder named `<owner>_<repo>` because starred repos from different owners can share a name
 - `--rate-limit-wait-seconds` and `--rate-limit-retries` (`GHORG_RATE_LIMIT_WAIT_SECONDS`, `GHORG_RATE_LIMIT_RETRIES`) control how ghorg waits when a git host rate limits clones or pulls
 ### Changed
 - GitLab `all-groups` clones now name each group by its path as well as its ID while fetching, e.g. `fetching repos for group: team-a (42)`
