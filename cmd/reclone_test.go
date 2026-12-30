@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -173,6 +174,35 @@ func Test_sanitizeCmd(t *testing.T) {
 				t.Errorf("sanitizeCmd() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func Test_printReCloneListMasksToken(t *testing.T) {
+	t.Setenv("GHORG_QUIET", "")
+	t.Setenv("GHORG_COLOR", "")
+	out := captureStdout(t, func() {
+		printReCloneList(map[string]ReClone{
+			"work": {
+				Cmd:         "ghorg clone my-org --token=bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2 --scm=github",
+				Description: "work repos",
+			},
+			"personal": {Cmd: "ghorg clone me -t AAAA --clone-type=user"},
+		})
+	})
+
+	for _, token := range []string{"bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2", "AAAA"} {
+		if strings.Contains(out, token) {
+			t.Errorf("printReCloneList() printed the token %q:\n%s", token, out)
+		}
+	}
+	for _, want := range []string{
+		"    cmd: ghorg clone my-org --token=XXXXXXX --scm=github",
+		"    cmd: ghorg clone me -t XXXXXXX --clone-type=user",
+		"    description: work repos",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("printReCloneList() output is missing %q:\n%s", want, out)
+		}
 	}
 }
 
