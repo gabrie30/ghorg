@@ -345,7 +345,8 @@ GHORG_GITHUB_APP_INSTALLATION_ID:
 GHORG_GITHUB_APP_ID:
 
 # Only available when also using GHORG_CLONE_TYPE: user e.g. --clone-type=user
-# Can be one of: all, owner, member (default: owner)
+# Can be one of: all, owner, member, stars (default: owner)
+# stars clones the repos the user has starred into <user>_stars, each in a folder named <owner>_<repo>
 GHORG_GITHUB_USER_OPTION:
 
 # Clone all of a user's gists into clone-dir/ghorg-gists
