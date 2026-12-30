@@ -1821,6 +1821,95 @@ func TestSyncBoolFlagToEnv(t *testing.T) {
 	}
 }
 
+func TestSetTokenFromFlag(t *testing.T) {
+	const fileToken = "token-from-file"
+	const literalToken = "literal-token"
+
+	cases := []struct {
+		name      string
+		envBefore map[string]string
+		args      []string
+		literal   bool // pass the token itself instead of a path to a file
+		wantVar   string
+	}{
+		{
+			name: "bitbucket with api email, token file",
+			envBefore: map[string]string{
+				"GHORG_SCM_TYPE":            "bitbucket",
+				"GHORG_BITBUCKET_API_EMAIL": "user@example.com",
+			},
+			wantVar: "GHORG_BITBUCKET_API_TOKEN",
+		},
+		{
+			name:      "bitbucket with username flag, token file",
+			envBefore: map[string]string{"GHORG_SCM_TYPE": "bitbucket"},
+			args:      []string{"--bitbucket-username=user"},
+			wantVar:   "GHORG_BITBUCKET_APP_PASSWORD",
+		},
+		{
+			name: "bitbucket with username in config, token file",
+			envBefore: map[string]string{
+				"GHORG_SCM_TYPE":           "bitbucket",
+				"GHORG_BITBUCKET_USERNAME": "user",
+			},
+			wantVar: "GHORG_BITBUCKET_APP_PASSWORD",
+		},
+		{
+			name: "bitbucket with username and api token in config, token file",
+			envBefore: map[string]string{
+				"GHORG_SCM_TYPE":            "bitbucket",
+				"GHORG_BITBUCKET_USERNAME":  "user",
+				"GHORG_BITBUCKET_API_TOKEN": "token-from-config",
+			},
+			wantVar: "GHORG_BITBUCKET_API_TOKEN",
+		},
+		{
+			name: "bitbucket, literal token",
+			envBefore: map[string]string{
+				"GHORG_SCM_TYPE":            "bitbucket",
+				"GHORG_BITBUCKET_API_EMAIL": "user@example.com",
+			},
+			literal: true,
+			wantVar: "GHORG_BITBUCKET_API_TOKEN",
+		},
+		{
+			name:      "gitea, token file",
+			envBefore: map[string]string{"GHORG_SCM_TYPE": "gitea"},
+			wantVar:   "GHORG_GITEA_TOKEN",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			defer UnsetEnv("GHORG_")()
+			for k, v := range tc.envBefore {
+				_ = os.Setenv(k, v)
+			}
+
+			token, want := literalToken, literalToken
+			if !tc.literal {
+				token, want = filepath.Join(t.TempDir(), "token.txt"), fileToken
+				if err := os.WriteFile(token, []byte(fileToken+"\n"), 0o600); err != nil {
+					t.Fatalf("Failed to write the token file: %v", err)
+				}
+			}
+
+			cmd := &cobra.Command{Use: "clone"}
+			cmd.Flags().String("token", "", "")
+			cmd.Flags().String("bitbucket-username", "", "")
+			if err := cmd.ParseFlags(append([]string{"--token=" + token}, tc.args...)); err != nil {
+				t.Fatalf("ParseFlags failed: %v", err)
+			}
+
+			setTokenFromFlag(cmd)
+
+			if got := os.Getenv(tc.wantVar); got != want {
+				t.Errorf("want %s=%q, got %q", tc.wantVar, want, got)
+			}
+		})
+	}
+}
+
 func TestPhorgeAllReposUsesHostnameAsOutputDir(t *testing.T) {
 	defer UnsetEnv("GHORG_")()
 

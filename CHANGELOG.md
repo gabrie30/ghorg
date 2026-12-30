@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 - An invalid `--match-regex`, `--exclude-match-regex`, `--gitlab-group-match-regex` or `--gitlab-group-exclude-match-regex` now stops ghorg with an error naming the setting before anything is fetched, instead of a panic
 - Spaces around a line in the `ghorgonly`, `ghorgignore` and target repos files no longer keep it from matching
 - `GHORG_TOKEN_CMD` and the reclone `token_cmd` being ignored with `--scm=codeberg`
+- `--token` or `GHORG_BITBUCKET_OAUTH_TOKEN` with a path to a file sending the path itself as the token with `--scm=bitbucket`
 - `--protect-local` leaving a repo on the default branch when the pull or the Git LFS fetch failed; the branch you had checked out is now restored in that case too
 - `--protect-local` discarding uncommitted changes and untracked files when `GHORG_DEBUG` is set; a clone that cannot be checked for local changes is now skipped. `--fetch-git-lfs`, `--prune-untouched` and the new commits count also work with `GHORG_DEBUG` set
 ### Security

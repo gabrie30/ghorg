@@ -403,6 +403,12 @@ func getOrSetBitBucketToken() {
 		_ = os.Setenv("GHORG_BITBUCKET_APP_PASSWORD", GetTokenFromFile(appPassword))
 	}
 
+	// Check if OAuth token is set from file path
+	oauthToken := os.Getenv("GHORG_BITBUCKET_OAUTH_TOKEN")
+	if oauthToken != "" && IsFilePath(oauthToken) {
+		_ = os.Setenv("GHORG_BITBUCKET_OAUTH_TOKEN", GetTokenFromFile(oauthToken))
+	}
+
 	var token string
 	if isZero(os.Getenv("GHORG_BITBUCKET_APP_PASSWORD")) && isZero(os.Getenv("GHORG_BITBUCKET_OAUTH_TOKEN")) && isZero(os.Getenv("GHORG_BITBUCKET_API_TOKEN")) {
 		if runtime.GOOS == "windows" {
