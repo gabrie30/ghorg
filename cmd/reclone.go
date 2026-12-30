@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -115,32 +116,13 @@ func sortedReCloneKeys(reCloneMap map[string]ReClone) []string {
 	return keys
 }
 
+// tokenFlagRe matches the value of -t/--token in a reclone command, in every
+// form pflag accepts: "-t VALUE", "-t=VALUE", "-tVALUE", "--token VALUE" and
+// "--token=VALUE". The flag must start a word so names like "my-org-t" are left alone.
+var tokenFlagRe = regexp.MustCompile(`(^|\s)(--token(?:=|\s+)|-t(?:=|\s+)?)(\S+)`)
+
 func sanitizeCmd(cmd string) string {
-	if strings.Contains(cmd, "-t=") {
-		splitCmd := strings.Split(cmd, "-t=")
-		firstHalf := splitCmd[0]
-		secondHalf := strings.Split(splitCmd[1], " ")[1:]
-		return firstHalf + "-t=XXXXXXX " + strings.Join(secondHalf, " ")
-	}
-	if strings.Contains(cmd, "-t ") {
-		splitCmd := strings.Split(cmd, "-t ")
-		firstHalf := splitCmd[0]
-		secondHalf := strings.Split(splitCmd[1], " ")[1:]
-		return firstHalf + "-t XXXXXXX " + strings.Join(secondHalf, " ")
-	}
-	if strings.Contains(cmd, "--token=") {
-		splitCmd := strings.Split(cmd, "--token=")
-		firstHalf := splitCmd[0]
-		secondHalf := strings.Split(splitCmd[1], " ")[1:]
-		return firstHalf + "--token=XXXXXXX " + strings.Join(secondHalf, " ")
-	}
-	if strings.Contains(cmd, "--token ") {
-		splitCmd := strings.Split(cmd, "--token ")
-		firstHalf := splitCmd[0]
-		secondHalf := strings.Split(splitCmd[1], " ")[1:]
-		return firstHalf + "--token XXXXXXX " + strings.Join(secondHalf, " ")
-	}
-	return cmd
+	return tokenFlagRe.ReplaceAllString(cmd, "${1}${2}XXXXXXX")
 }
 
 // splitCommandArgs splits a command string into arguments, handling shell-like
