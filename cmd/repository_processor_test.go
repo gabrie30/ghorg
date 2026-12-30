@@ -620,6 +620,175 @@ func TestRepositoryProcessor_ProcessRepository_CrossPlatformPaths(t *testing.T) 
 	}
 }
 
+func TestRepositoryProcessor_ProcessRepository_ArchivedDir(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+
+	dir := t.TempDir()
+	outputDirAbsolutePath = dir
+
+	processor := NewRepositoryProcessor(NewExtendedMockGit())
+	collisions := map[string]bool{}
+
+	flat := scm.Repo{Name: "old", URL: "https://github.com/org/old.git", CloneBranch: "main", Path: "old", IsArchived: true}
+	active := scm.Repo{Name: "live", URL: "https://github.com/org/live.git", CloneBranch: "main", Path: "live"}
+
+	wiki := scm.Repo{Name: "old", URL: "https://github.com/org/old.wiki.git", CloneBranch: "master", Path: "old", IsWiki: true, IsArchived: true}
+	snippet := scm.Repo{
+		Name:            "my-snippet",
+		URL:             "https://gitlab.com/org/old/-/snippets/7",
+		CloneBranch:     "main",
+		IsGitLabSnippet: true,
+		IsArchived:      true,
+		GitLabSnippetInfo: scm.GitLabSnippet{
+			Title:     "my-snippet",
+			ID:        "7",
+			URLOfRepo: "https://gitlab.com/org/old.git",
+		},
+	}
+
+	t.Setenv("GHORG_OUTPUT_DIR_ARCHIVED", "true")
+	processor.ProcessRepository(&flat, collisions, false, "old", 0)
+	processor.ProcessRepository(&active, collisions, false, "live", 1)
+	processor.ProcessRepository(&wiki, collisions, false, "old", 2)
+	processor.ProcessRepository(&snippet, collisions, false, "old", 3)
+	if got, want := flat.HostPath, filepath.Join(dir, "_ghorg_archive", "old"); got != want {
+		t.Errorf("flat archived path = %s, want %s", got, want)
+	}
+	if got, want := active.HostPath, filepath.Join(dir, "live"); got != want {
+		t.Errorf("active path = %s, want %s", got, want)
+	}
+	if got, want := wiki.HostPath, filepath.Join(dir, "_ghorg_archive", "old.wiki"); got != want {
+		t.Errorf("archived wiki path = %s, want %s", got, want)
+	}
+	if got, want := snippet.HostPath, filepath.Join(dir, "_ghorg_archive", "old.snippets", "my-snippet-7"); got != want {
+		t.Errorf("archived snippet path = %s, want %s", got, want)
+	}
+
+	t.Setenv("GHORG_PRESERVE_DIRECTORY_STRUCTURE", "true")
+	nested := scm.Repo{Name: "old", URL: "https://gitlab.com/group/subgroup/old.git", CloneBranch: "main", Path: "group/subgroup/old", IsArchived: true}
+	processor.ProcessRepository(&nested, collisions, false, "group/subgroup/old", 4)
+	if got, want := nested.HostPath, filepath.Join(dir, "_ghorg_archive", "group", "subgroup", "old"); got != want {
+		t.Errorf("preserved archived path = %s, want %s", got, want)
+	}
+
+	t.Setenv("GHORG_SKIP_ARCHIVED", "true")
+	skipped := scm.Repo{Name: "old", URL: "https://github.com/org/old.git", CloneBranch: "main", Path: "old", IsArchived: true}
+	processor.ProcessRepository(&skipped, collisions, false, "old", 5)
+	if got, want := skipped.HostPath, filepath.Join(dir, "old"); got != want {
+		t.Errorf("skip-archived path = %s, want %s", got, want)
+	}
+}
+
+// makeFakeClone creates a directory that isGitRepository accepts, with a marker file to follow it around
+func makeFakeClone(t *testing.T, path string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(path, ".git"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(path, "marker"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRepositoryProcessor_MovesCloneAcrossArchiveDir(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+
+	originalOutputDir := outputDirAbsolutePath
+	defer func() { outputDirAbsolutePath = originalOutputDir }()
+	dir := t.TempDir()
+	outputDirAbsolutePath = dir
+	t.Setenv("GHORG_OUTPUT_DIR_ARCHIVED", "true")
+
+	processor := NewRepositoryProcessor(NewExtendedMockGit())
+	collisions := map[string]bool{}
+	active := filepath.Join(dir, "app")
+	archived := filepath.Join(dir, "_ghorg_archive", "app")
+
+	// Archived since the last run: the clone moves into _ghorg_archive
+	makeFakeClone(t, active)
+	repo := scm.Repo{Name: "app", URL: "https://github.com/org/app.git", CloneBranch: "main", Path: "app", IsArchived: true}
+	processor.ProcessRepository(&repo, collisions, false, "app", 0)
+	if repo.HostPath != archived {
+		t.Fatalf("HostPath = %s, want %s", repo.HostPath, archived)
+	}
+	if _, err := os.Stat(filepath.Join(archived, "marker")); err != nil {
+		t.Errorf("clone was not moved into _ghorg_archive: %v", err)
+	}
+	if _, err := os.Stat(active); !os.IsNotExist(err) {
+		t.Errorf("old clone still at %s", active)
+	}
+
+	// Unarchived: it moves back
+	repo = scm.Repo{Name: "app", URL: "https://github.com/org/app.git", CloneBranch: "main", Path: "app"}
+	processor.ProcessRepository(&repo, collisions, false, "app", 1)
+	if _, err := os.Stat(filepath.Join(active, "marker")); err != nil {
+		t.Errorf("clone was not moved out of _ghorg_archive: %v", err)
+	}
+
+	// A clone already at the target is left alone, so the copy on the other side is not moved over it
+	makeFakeClone(t, archived)
+	repo = scm.Repo{Name: "app", URL: "https://github.com/org/app.git", CloneBranch: "main", Path: "app"}
+	processor.ProcessRepository(&repo, collisions, false, "app", 2)
+	if _, err := os.Stat(filepath.Join(archived, "marker")); err != nil {
+		t.Errorf("clone in _ghorg_archive should stay when the target exists: %v", err)
+	}
+
+	// A directory that is not a clone is not moved
+	plain := filepath.Join(dir, "notes")
+	if err := os.MkdirAll(plain, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	repo = scm.Repo{Name: "notes", URL: "https://github.com/org/notes.git", CloneBranch: "main", Path: "notes", IsArchived: true}
+	processor.ProcessRepository(&repo, collisions, false, "notes", 3)
+	if _, err := os.Stat(plain); err != nil {
+		t.Errorf("a directory without .git was moved: %v", err)
+	}
+}
+
+func TestOtherArchivePath(t *testing.T) {
+	originalOutputDir := outputDirAbsolutePath
+	defer func() { outputDirAbsolutePath = originalOutputDir }()
+	outputDirAbsolutePath = filepath.Join(t.TempDir(), "org")
+	out := outputDirAbsolutePath
+
+	tests := []struct {
+		hostPath string
+		want     string
+	}{
+		{filepath.Join(out, "app"), filepath.Join(out, "_ghorg_archive", "app")},
+		{filepath.Join(out, "_ghorg_archive", "app"), filepath.Join(out, "app")},
+		{filepath.Join(out, "group", "sub", "app"), filepath.Join(out, "_ghorg_archive", "group", "sub", "app")},
+		{filepath.Join(out, "_ghorg_archive", "app.snippets", "s-1"), filepath.Join(out, "app.snippets", "s-1")},
+		{filepath.Join(out, "_ghorg_archive"), ""},
+		{out, ""},
+		{filepath.Join(filepath.Dir(out), "elsewhere"), ""},
+	}
+	for _, tt := range tests {
+		if got := otherArchivePath(tt.hostPath); got != tt.want {
+			t.Errorf("otherArchivePath(%s) = %q, want %q", tt.hostPath, got, tt.want)
+		}
+	}
+}
+
+func TestFindPrunableReposKeepsCloneOnOtherSideOfArchiveDir(t *testing.T) {
+	originalOutputDir := outputDirAbsolutePath
+	defer func() { outputDirAbsolutePath = originalOutputDir }()
+	dir := t.TempDir()
+	outputDirAbsolutePath = dir
+
+	// app was archived but not moved yet (dry run, or a filter left it out of the run). gone is not on the remote.
+	makeFakeClone(t, filepath.Join(dir, "app"))
+	makeFakeClone(t, filepath.Join(dir, "gone"))
+
+	prunable, err := findPrunableRepos([]string{filepath.Join(dir, "_ghorg_archive", "app")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(prunable) != 1 || prunable[0] != "gone" {
+		t.Errorf("prunable = %v, want only gone", prunable)
+	}
+}
+
 func TestRepositoryProcessor_ProcessRepository_GitLabSnippets(t *testing.T) {
 	defer UnsetEnv("GHORG_")()
 

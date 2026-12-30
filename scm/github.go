@@ -281,6 +281,7 @@ func (c Github) filterRepos(allRepos []*github.Repository, starred bool) []Repo 
 		r := Repo{}
 
 		r.Name = *ghRepo.Name
+		r.IsArchived = ghRepo.GetArchived()
 		r.Path = r.Name
 		if starred {
 			r.IsGitHubStar = true
@@ -313,6 +314,7 @@ func (c Github) filterRepos(allRepos []*github.Repository, starred bool) []Repo 
 		if ghRepo.GetHasWiki() && os.Getenv("GHORG_CLONE_WIKI") == "true" {
 			wiki := Repo{}
 			wiki.IsWiki = true
+			wiki.IsArchived = r.IsArchived
 			wiki.IsGitHubStar = r.IsGitHubStar
 			wiki.CloneURL = wikiURL(r.CloneURL)
 			wiki.URL = wikiURL(r.URL)

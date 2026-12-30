@@ -431,6 +431,34 @@ func TestGitlabGetSnippets_SCMData(t *testing.T) {
 	}
 }
 
+func TestGitlabGetSnippets_FollowArchivedProject(t *testing.T) {
+	mux := http.NewServeMux()
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	mux.HandleFunc("/api/v4/projects/7/snippets", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `[{"id": 9, "title": "My Snippet", "project_id": 7, "web_url": "https://gitlab.com/group/repo1/-/snippets/9"}]`)
+	})
+
+	client, err := gitlab.NewClient("token", gitlab.WithBaseURL(server.URL))
+	if err != nil {
+		t.Fatalf("failed to create gitlab client: %v", err)
+	}
+
+	t.Setenv("GHORG_CLONE_SNIPPETS", "true")
+	t.Setenv("GHORG_CLONE_TYPE", "org")
+	t.Setenv("GHORG_SCM_BASE_URL", "")
+
+	cloneData := []Repo{{ID: "7", Name: "repo1", Path: "/repo1", CloneURL: "https://gitlab.com/group/repo1.git", URL: "https://gitlab.com/group/repo1.git", IsArchived: true}}
+	snippets, err := Gitlab{Client: client}.GetSnippets(cloneData, "group")
+	if err != nil {
+		t.Fatalf("GetSnippets failed: %v", err)
+	}
+	if len(snippets) != 1 || !snippets[0].IsArchived {
+		t.Errorf("Expected the snippet of an archived project to be marked archived, got %+v", snippets)
+	}
+}
+
 func TestGitlabGetSnippets_RootLevelBaseURLTrailingSlash(t *testing.T) {
 	mux := http.NewServeMux()
 	server := httptest.NewServer(mux)

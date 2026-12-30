@@ -52,7 +52,7 @@ func TestRepoJSONContract(t *testing.T) {
 		"id", "name", "host_path", "path", "url", "clone_url",
 		"clone_branch", "is_wiki", "is_gitlab_snippet",
 		"is_gitlab_root_level_snippet", "is_github_gist", "is_github_star",
-		"gitlab_snippet_info", "commits",
+		"is_archived", "gitlab_snippet_info", "commits",
 	}
 	for _, key := range expectedKeys {
 		if _, ok := asMap[key]; !ok {

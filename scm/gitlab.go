@@ -355,6 +355,8 @@ func (c Gitlab) GetSnippets(cloneData []Repo, target string) ([]Repo, error) {
 				if cloneTarget.ID == strconv.FormatInt(snippet.ProjectID, 10) {
 					s.CloneURL = c.createRepoSnippetCloneURL(cloneTarget.CloneURL, snippetID)
 					s.Path = cloneTarget.Path
+					// The snippets of an archived project follow it into _ghorg_archive
+					s.IsArchived = cloneTarget.IsArchived
 					s.GitLabSnippetInfo.URLOfRepo = cloneTarget.URL
 					s.GitLabSnippetInfo.NameOfRepo = cloneTarget.Name
 					cloneData = append(cloneData, s)
@@ -608,6 +610,7 @@ func (c Gitlab) filter(group string, ps []*gitlab.Project) []Repo {
 		r := Repo{}
 
 		r.Name = p.Name
+		r.IsArchived = p.Archived
 		r.ID = strconv.FormatInt(int64(p.ID), 10)
 
 		// Blank the runner registration token on a copy so it is not handed to a hook that may log its input
@@ -658,6 +661,7 @@ func (c Gitlab) filter(group string, ps []*gitlab.Project) []Repo {
 			// wiki needs name for gitlab name collisions
 			wiki.Name = p.Name
 			wiki.IsWiki = true
+			wiki.IsArchived = r.IsArchived
 			wiki.CloneURL = wikiURL(r.CloneURL)
 			wiki.URL = wikiURL(r.URL)
 			wiki.CloneBranch = "master"
