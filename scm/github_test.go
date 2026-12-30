@@ -51,6 +51,47 @@ func setup() (client *ghpkg.Client, mux *http.ServeMux, serverURL string, teardo
 	return client, mux, server.URL, server.Close
 }
 
+func TestGetUserReposStars(t *testing.T) {
+	client, mux, _, teardown := setup()
+	defer teardown()
+
+	githubClient := Github{Client: client, perPage: 1}
+	t.Setenv("GHORG_GITHUB_USER_OPTION", "stars")
+	t.Setenv("GHORG_SKIP_ARCHIVED", "true")
+
+	var sawPages []string
+	var pagesMu sync.Mutex
+	mux.HandleFunc("/users/octocat/starred", func(w http.ResponseWriter, r *http.Request) {
+		pagesMu.Lock()
+		sawPages = append(sawPages, r.URL.Query().Get("page"))
+		pagesMu.Unlock()
+		page := r.URL.Query().Get("page")
+		if page == "" || page == "1" {
+			w.Header().Set("Link", `<https://example.com/users/octocat/starred?page=2>; rel="next", <https://example.com/users/octocat/starred?page=2>; rel="last"`)
+			_, _ = fmt.Fprint(w, `[{"repo":{"id":1,"name":"starred-one","clone_url":"https://example.com/starred-one","archived":false,"fork":false,"ssh_url":"git://example.com/starred-one"}}]`)
+			return
+		}
+		_, _ = fmt.Fprint(w, `[
+			{"repo":{"id":2,"name":"starred-two","clone_url":"https://example.com/starred-two","archived":false,"fork":false,"ssh_url":"git://example.com/starred-two"}},
+			{"repo":{"id":3,"name":"starred-archived","clone_url":"https://example.com/starred-archived","archived":true,"fork":false,"ssh_url":"git://example.com/starred-archived"}}
+		]`)
+	})
+
+	repos, err := githubClient.GetUserRepos("octocat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repos) != 2 {
+		t.Fatalf("got %d repos, want 2", len(repos))
+	}
+	if repos[0].Name != "starred-one" || repos[1].Name != "starred-two" {
+		t.Fatalf("unexpected repos: %#v", repos)
+	}
+	if len(sawPages) != 2 {
+		t.Fatalf("pages requested = %v, want 2", sawPages)
+	}
+}
+
 func TestGetOrgRepos(t *testing.T) {
 	client, mux, _, teardown := setup()
 

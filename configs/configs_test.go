@@ -158,6 +158,17 @@ func TestVerifyConfigsSetCorrectly(t *testing.T) {
 
 	})
 
+	t.Run("When github user option is stars", func(tt *testing.T) {
+		tt.Setenv("GHORG_SCM_TYPE", "github")
+		tt.Setenv("GHORG_CLONE_TYPE", "user")
+		tt.Setenv("GHORG_CLONE_PROTOCOL", "https")
+		tt.Setenv("GHORG_GITHUB_USER_OPTION", "stars")
+
+		if err := configs.VerifyConfigsSetCorrectly(); err != nil {
+			tt.Errorf("VerifyConfigsSetCorrectly() = %v, want nil", err)
+		}
+	})
+
 	t.Run("When rate limit settings are not whole numbers 0 or more", func(tt *testing.T) {
 		testCases := []struct {
 			envVar string
