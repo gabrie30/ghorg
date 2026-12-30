@@ -295,8 +295,11 @@ func (rp *RepositoryProcessor) handleExistingRepository(repo *scm.Repo, action *
 		if os.Getenv("GHORG_BACKUP") != "true" && os.Getenv("GHORG_NO_CLEAN") != "true" {
 			hasChanges, reason, err := rp.hasLocalChanges(repo)
 			if err != nil {
-				rp.addInfo(fmt.Sprintf("Could not check for local changes on %s: %v", repo.Name, err))
-			} else if hasChanges {
+				// The clone might hold local work, so leave it alone
+				rp.addError(fmt.Sprintf("Could not check for local changes, no changes made on: %s Error: %v", repo.Name, err))
+				return false
+			}
+			if hasChanges {
 				rp.addProtected(repo.HostPath)
 				colorlog.PrintInfo(fmt.Sprintf("Skipping %s: %s (--protect-local)", repo.URL, reason))
 				return false
