@@ -604,6 +604,7 @@ ghorg can profile its own clone runs with pprof (`--pprof`) and runtime executio
 - Make sure your `$ git --version` is >= 2.19.0
 - Check for other software, such as anti-malware, that could interfere with ghorg's ability to create large number of connections, see [issue 132](https://github.com/gabrie30/ghorg/issues/132#issuecomment-889357960). You can also lower the concurrency with `--concurrency=n` default is 25.
 - To debug yourself you can call ghorg with the GHORG_DEBUG=true env e.g `GHORG_DEBUG=true ghorg clone kubernetes`. Note, when this env is set concurrency is set to a value of 1 and will expose the API key used to stdout.
+- Cloning into an SMB share, including an Azure File Share mounted in an Azure Container App, can fail with `exit status 128` because git cannot `chmod` `.git/config.lock`. Mount the share as the user that runs ghorg. The published image runs as uid `1111` (`ARG UID=1111` in the Dockerfile), so an Azure Files volume needs `uid=1111`. On a host mount, use the uid from `id -u`.
 - If you've gotten this far and still have an issue, feel free to raise an issue
 - If you’re cloning using HTTPS, but you have submodules which are configured to use ssh, you can force git to pull these submodules as well via https by running these commands before running ghorg:
   ```
