@@ -137,7 +137,11 @@ func (c AzureDevOps) filter(repos []azureRepo) []Repo {
 	out := make([]Repo, 0, len(repos))
 	for _, rp := range repos {
 		if rp.IsDisabled {
-			colorlog.PrintInfo(fmt.Sprintf("Skipping disabled repo: %s/%s. With --prune its local clone is removed", rp.Project.Name, rp.Name))
+			msg := fmt.Sprintf("Skipping disabled repo: %s/%s", rp.Project.Name, rp.Name)
+			if os.Getenv("GHORG_PRUNE") == "true" {
+				msg += ". --prune removes its local clone"
+			}
+			colorlog.PrintInfo(msg)
 			continue
 		}
 		if os.Getenv("GHORG_SKIP_FORKS") == "true" && rp.IsFork {

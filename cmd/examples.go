@@ -26,6 +26,7 @@ var availableExamples = []string{
 	"codeberg",
 	"sourcehut",
 	"phorge",
+	"azuredevops",
 	"features",
 	"reclone-server",
 	"reclone-cron",

@@ -90,7 +90,7 @@ GHORG_COLOR: disabled
 # flag (--skip-archived)
 GHORG_SKIP_ARCHIVED: false
 
-# Skip repos that are forks, currently github/gitlab/gitea only
+# Skip repos that are forks, currently github/gitlab/gitea/azuredevops only
 # flag (--skip-forks)
 GHORG_SKIP_FORKS: false
 
@@ -375,6 +375,7 @@ GHORG_GITHUB_REPO_LIST_CONCURRENCY:
 GHORG_GITLAB_TOKEN:
 
 # clones repos in a directory structure that matches gitlab namespaces eg company/unit/subunit/app would clone into ghorg/org/unit/subunit/app
+# also works with azuredevops, where repos are cloned into ghorg/org/project/repo
 # flag (--preserve-dir)
 GHORG_PRESERVE_DIRECTORY_STRUCTURE: false
 

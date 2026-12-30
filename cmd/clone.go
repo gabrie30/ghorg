@@ -564,11 +564,8 @@ func initialRepoSlug(repo scm.Repo) string {
 		repoSlug = repo.Name
 	} else if os.Getenv("GHORG_SCM_TYPE") == "azuredevops" {
 		// Azure DevOps clone URLs end in /_git/<repo> with no .git suffix, so the URL helper returns "".
-		// A name shared by two projects is only unique with the project, so the folder is Project_repo.
+		// A name shared by two projects is renamed to Project_repo by hasRepoNameCollisions.
 		repoSlug = repo.Name
-		if os.Getenv("GHORG_PRESERVE_DIRECTORY_STRUCTURE") != "true" && azureDevOpsSharedName(repo) {
-			repoSlug = strings.ReplaceAll(repo.Path, "/", "_")
-		}
 	} else if os.Getenv("GHORG_SCM_TYPE") == "phorge" {
 		// The name is not always the one in the clone URL, repos sharing a name get their monogram appended.
 		repoSlug = repo.Name
@@ -670,28 +667,12 @@ func readGhorgOnly() ([]string, error) {
 	return lines, scanner.Err()
 }
 
-// azureDevOpsRepos is the Azure DevOps clone being laid out, so two projects that share a repo name
-// can be told apart. It is set for the duration of CloneAllRepos and resolveHostPaths.
-var azureDevOpsRepos []scm.Repo
-
-func azureDevOpsSharedName(repo scm.Repo) bool {
-	if repo.Name == "" {
-		return false
-	}
-	count := 0
-	for _, other := range azureDevOpsRepos {
-		if other.Name == repo.Name {
-			count++
-		}
-	}
-	return count > 1
-}
-
 func hasRepoNameCollisions(repos []scm.Repo) (map[string]bool, bool) {
 
 	repoNameWithCollisions := make(map[string]bool)
 
-	if os.Getenv("GHORG_GITLAB_TOKEN") == "" {
+	// GitLab subgroups and Azure DevOps projects can each hold a repo with the same name
+	if os.Getenv("GHORG_GITLAB_TOKEN") == "" && os.Getenv("GHORG_SCM_TYPE") != "azuredevops" {
 		return repoNameWithCollisions, false
 	}
 
@@ -823,7 +804,6 @@ func previewProtectLocal(gitter git.Gitter, repos []scm.Repo) int {
 // resolveHostPaths returns a copy of repos with HostPath set to where the clone step puts
 // each one (via RepositoryProcessor), for the dry run, which never runs the clone step.
 func resolveHostPaths(repos []scm.Repo) []scm.Repo {
-	azureDevOpsRepos = repos
 	repoNameWithCollisions, hasCollisions := hasRepoNameCollisions(repos)
 	processor := NewRepositoryProcessor(nil)
 
@@ -947,7 +927,6 @@ func CloneAllRepos(git git.Gitter, cloneTargets []scm.Repo) {
 
 	// check for duplicate names will cause issues for some clone types on gitlab
 	repoNameWithCollisions, hasCollisions := hasRepoNameCollisions(cloneTargets)
-	azureDevOpsRepos = cloneTargets
 
 	l, err := strconv.Atoi(os.Getenv("GHORG_CONCURRENCY"))
 	if err != nil {
@@ -1015,7 +994,7 @@ func CloneAllRepos(git git.Gitter, cloneTargets []scm.Repo) {
 
 	if hasCollisions {
 		fmt.Println("")
-		colorlog.PrintInfo("ATTENTION: ghorg detected collisions in repo names from the groups that were cloned. This occurs when one or more groups share common repo names trying to be cloned to the same directory. The repos that would have collisions were renamed with the group/subgroup appended.")
+		colorlog.PrintInfo("ATTENTION: ghorg detected collisions in repo names from the groups or projects that were cloned. This occurs when one or more groups or projects share common repo names trying to be cloned to the same directory. The repos that would have collisions were renamed with the group/subgroup or project appended.")
 		if os.Getenv("GHORG_DEBUG") != "" {
 			fmt.Println("")
 			colorlog.PrintInfo("Collisions Occured in the following repos...")
