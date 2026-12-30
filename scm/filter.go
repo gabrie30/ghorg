@@ -1,6 +1,7 @@
 package scm
 
 import (
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -43,6 +44,20 @@ func hasMatchingTopic(rpTopics []string) bool {
 // For example: git@gitlab.com:org/repo.git -> git@my-gitlab-alias:org/repo.git
 func ReplaceSSHHostname(sshURL string, newHostname string) string {
 	if newHostname == "" {
+		return sshURL
+	}
+
+	// Match SSH URLs in the ssh://[user@]hostname[:port]/path form, as
+	// returned for example by Bitbucket Server, keeping user and port.
+	if strings.HasPrefix(sshURL, "ssh://") {
+		if u, err := url.Parse(sshURL); err == nil && u.Host != "" {
+			if port := u.Port(); port != "" {
+				u.Host = newHostname + ":" + port
+			} else {
+				u.Host = newHostname
+			}
+			return u.String()
+		}
 		return sshURL
 	}
 
