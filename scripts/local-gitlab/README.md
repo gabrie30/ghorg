@@ -262,6 +262,10 @@ Defines the GitLab resources to create during seeding:
 group after all groups are created. This mirrors GitLab's "share a project with a
 group" feature and is used to exercise the `--gitlab-include-shared-projects` flag.
 
+Setting `"archived": true` on a repository archives the project after its snippets are
+created, since an archived project is read-only. It is used to exercise the
+`--output-dir-archived` flag.
+
 ### Test Scenarios Configuration (`configs/test-scenarios.json`)
 
 Defines the integration test scenarios:

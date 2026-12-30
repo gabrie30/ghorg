@@ -90,6 +90,11 @@ GHORG_COLOR: disabled
 # flag (--skip-archived)
 GHORG_SKIP_ARCHIVED: false
 
+# Clone archived repos into a _ghorg_archive folder inside the output directory. An existing clone is moved when a repo
+# is archived or unarchived. --skip-archived takes precedence. Currently github/gitlab/gitea only
+# flag (--output-dir-archived)
+GHORG_OUTPUT_DIR_ARCHIVED: false
+
 # Skip repos that are forks, currently github/gitlab/gitea/azuredevops only
 # flag (--skip-forks)
 GHORG_SKIP_FORKS: false

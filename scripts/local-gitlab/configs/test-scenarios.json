@@ -910,6 +910,77 @@
             "verify_commands": [
                 "test ! -d {{.GhorgDir}}/local-gitlab-latest-group3-prune/removed-on-remote"
             ]
+        },
+        {
+            "name": "archived-output-dir-flat-snippets",
+            "description": "Test --output-dir-archived clones archived projects and their snippets into _ghorg_archive and leaves active projects at the top level",
+            "command": "ghorg clone local-gitlab-archive-group --scm=gitlab --base-url={{.BaseURL}} --token={{.Token}} --output-dir-archived --clone-snippets --output-dir=local-gitlab-latest-archive-flat",
+            "run_twice": true,
+            "expected_structure": [
+                "local-gitlab-latest-archive-flat/active-repo",
+                "local-gitlab-latest-archive-flat/_ghorg_archive/archived-repo",
+                "local-gitlab-latest-archive-flat/_ghorg_archive/archived-repo.snippets",
+                "local-gitlab-latest-archive-flat/_ghorg_archive/nested-archived-repo"
+            ],
+            "unexpected_structure": [
+                "local-gitlab-latest-archive-flat/archived-repo",
+                "local-gitlab-latest-archive-flat/archived-repo.snippets",
+                "local-gitlab-latest-archive-flat/nested-archived-repo",
+                "local-gitlab-latest-archive-flat/_ghorg_archive/active-repo"
+            ]
+        },
+        {
+            "name": "archived-output-dir-preserve-dir",
+            "description": "Test --output-dir-archived with --preserve-dir keeps the subgroup folders inside _ghorg_archive",
+            "command": "ghorg clone local-gitlab-archive-group --scm=gitlab --base-url={{.BaseURL}} --token={{.Token}} --output-dir-archived --preserve-dir --output-dir=local-gitlab-latest-archive-preserve",
+            "run_twice": true,
+            "expected_structure": [
+                "local-gitlab-latest-archive-preserve/active-repo",
+                "local-gitlab-latest-archive-preserve/_ghorg_archive/archived-repo",
+                "local-gitlab-latest-archive-preserve/_ghorg_archive/archive-subgroup/nested-archived-repo"
+            ],
+            "unexpected_structure": [
+                "local-gitlab-latest-archive-preserve/archived-repo",
+                "local-gitlab-latest-archive-preserve/archive-subgroup",
+                "local-gitlab-latest-archive-preserve/_ghorg_archive/nested-archived-repo"
+            ]
+        },
+        {
+            "name": "archived-skip-archived-wins",
+            "description": "Test --skip-archived takes precedence over --output-dir-archived",
+            "command": "ghorg clone local-gitlab-archive-group --scm=gitlab --base-url={{.BaseURL}} --token={{.Token}} --output-dir-archived --skip-archived --output-dir=local-gitlab-latest-archive-skip",
+            "run_twice": false,
+            "expected_structure": [
+                "local-gitlab-latest-archive-skip/active-repo"
+            ],
+            "unexpected_structure": [
+                "local-gitlab-latest-archive-skip/archived-repo",
+                "local-gitlab-latest-archive-skip/nested-archived-repo",
+                "local-gitlab-latest-archive-skip/_ghorg_archive"
+            ]
+        },
+        {
+            "name": "archived-move-existing-clone-with-prune",
+            "description": "Test turning on --output-dir-archived moves an existing clone into _ghorg_archive instead of cloning it again, and --prune does not delete it. The marker in .git shows the clone was moved, not cloned again",
+            "command": "ghorg clone local-gitlab-archive-group --scm=gitlab --base-url={{.BaseURL}} --token={{.Token}} --output-dir-archived --prune --prune-no-confirm --output-dir=local-gitlab-latest-archive-move",
+            "run_twice": true,
+            "setup_commands": [
+                "ghorg clone local-gitlab-archive-group --scm=gitlab --base-url={{.BaseURL}} --token={{.Token}} --output-dir=local-gitlab-latest-archive-move",
+                "touch {{.GhorgDir}}/local-gitlab-latest-archive-move/archived-repo/.git/ghorg-move-marker"
+            ],
+            "expected_structure": [
+                "local-gitlab-latest-archive-move/active-repo",
+                "local-gitlab-latest-archive-move/_ghorg_archive/archived-repo",
+                "local-gitlab-latest-archive-move/_ghorg_archive/nested-archived-repo"
+            ],
+            "unexpected_structure": [
+                "local-gitlab-latest-archive-move/archived-repo",
+                "local-gitlab-latest-archive-move/nested-archived-repo"
+            ],
+            "verify_commands": [
+                "test -f {{.GhorgDir}}/local-gitlab-latest-archive-move/_ghorg_archive/archived-repo/.git/ghorg-move-marker",
+                "git -C {{.GhorgDir}}/local-gitlab-latest-archive-move/_ghorg_archive/archived-repo rev-parse HEAD"
+            ]
         }
     ]
 }

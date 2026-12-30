@@ -333,6 +333,7 @@ func cloneFunc(cmd *cobra.Command, argz []string) {
 
 	syncBoolFlagToEnv(cmd, "preserve-scm-hostname", "GHORG_PRESERVE_SCM_HOSTNAME")
 	syncBoolFlagToEnv(cmd, "skip-archived", "GHORG_SKIP_ARCHIVED")
+	syncBoolFlagToEnv(cmd, "output-dir-archived", "GHORG_OUTPUT_DIR_ARCHIVED")
 	syncBoolFlagToEnv(cmd, "stats-enabled", "GHORG_STATS_ENABLED")
 	syncBoolFlagToEnv(cmd, "no-clean", "GHORG_NO_CLEAN")
 	syncBoolFlagToEnv(cmd, "prune", "GHORG_PRUNE")
@@ -1291,6 +1292,11 @@ func findPrunableRepos(hostPaths []string) ([]string, error) {
 	onRemote := make(map[string]bool, len(hostPaths))
 	for _, hostPath := range hostPaths {
 		onRemote[filepath.Clean(hostPath)] = true
+		// A clone on the other side of _ghorg_archive is still on the remote. A run moves it to hostPath, except
+		// when a filter leaves its repo out of the run, and the dry run never moves it.
+		if other := otherArchivePath(hostPath); other != "" {
+			onRemote[other] = true
+		}
 	}
 
 	repositories, err := getRelativePathRepositories(outputDirAbsolutePath)
@@ -1483,6 +1489,9 @@ func PrintConfigs() {
 	}
 	if os.Getenv("GHORG_SKIP_ARCHIVED") == "true" {
 		colorlog.PrintInfo("* Skip Archived : " + os.Getenv("GHORG_SKIP_ARCHIVED"))
+	}
+	if os.Getenv("GHORG_OUTPUT_DIR_ARCHIVED") == "true" {
+		colorlog.PrintInfo("* Archive Dir   : _ghorg_archive")
 	}
 	if os.Getenv("GHORG_SKIP_FORKS") == "true" {
 		colorlog.PrintInfo("* Skip Forks    : " + os.Getenv("GHORG_SKIP_FORKS"))

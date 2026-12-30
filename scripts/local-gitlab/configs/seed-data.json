@@ -218,6 +218,44 @@
                     "initialize_with_readme": true
                 }
             ]
+        },
+        {
+            "name": "local-gitlab-archive-group",
+            "path": "local-gitlab-archive-group",
+            "description": "Group with archived projects for --output-dir-archived tests",
+            "repositories": [
+                {
+                    "name": "active-repo",
+                    "initialize_with_readme": true
+                },
+                {
+                    "name": "archived-repo",
+                    "initialize_with_readme": true,
+                    "archived": true,
+                    "snippets": [
+                        {
+                            "title": "Snippet for archived-repo",
+                            "file_name": "snippet.txt",
+                            "content": "This is a snippet for archived-repo",
+                            "visibility": "public"
+                        }
+                    ]
+                }
+            ],
+            "subgroups": [
+                {
+                    "name": "archive-subgroup",
+                    "path": "archive-subgroup",
+                    "description": "Subgroup with an archived project, for --output-dir-archived with --preserve-dir",
+                    "repositories": [
+                        {
+                            "name": "nested-archived-repo",
+                            "initialize_with_readme": true,
+                            "archived": true
+                        }
+                    ]
+                }
+            ]
         }
     ],
     "shared_projects": [

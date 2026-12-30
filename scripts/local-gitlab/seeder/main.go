@@ -22,6 +22,8 @@ type Repository struct {
 	Name                 string    `json:"name"`
 	InitializeWithReadme bool      `json:"initialize_with_readme"`
 	Snippets             []Snippet `json:"snippets,omitempty"`
+	// Archived archives the project after its snippets are created, since an archived project is read-only
+	Archived bool `json:"archived,omitempty"`
 }
 
 type Group struct {
@@ -163,6 +165,18 @@ func (g *GitLabSeeder) createRepository(repo *Repository, namespaceID *int, grou
 		}
 	}
 
+	return g.archiveIfRequested(repo, project.ID)
+}
+
+// archiveIfRequested archives the project when the seed data asks for it. Call it last, an archived project is read-only.
+func (g *GitLabSeeder) archiveIfRequested(repo *Repository, projectID int) error {
+	if !repo.Archived {
+		return nil
+	}
+	if _, _, err := g.client.Projects.ArchiveProject(projectID); err != nil {
+		return fmt.Errorf("failed to archive repository %s: %w", repo.Name, err)
+	}
+	log.Printf("Archived repository: %s", repo.Name)
 	return nil
 }
 
@@ -281,7 +295,7 @@ func (g *GitLabSeeder) createUserRepository(repo *Repository, userID int, userna
 		}
 	}
 
-	return nil
+	return g.archiveIfRequested(repo, project.ID)
 }
 
 func (g *GitLabSeeder) CreateRootUserRepositories() error {

@@ -67,6 +67,7 @@ func (rp *RepositoryProcessor) ProcessRepository(repo *scm.Repo, repoNameWithCol
 	// Set the final host path
 	repo.HostPath = rp.buildHostPath(*repo, finalRepoSlug)
 	rp.addHostPath(repo.HostPath)
+	rp.moveArchivedClone(repo)
 
 	// Handle prune untouched logic
 	if rp.shouldPruneUntouched(repo) {
@@ -164,10 +165,66 @@ func (rp *RepositoryProcessor) buildHostPath(repo scm.Repo, repoSlug string) str
 	}
 
 	if repo.IsGitLabSnippet {
-		return filepath.Join(outputDirAbsolutePath, repoSlug, repo.GitLabSnippetInfo.Title+"-"+repo.GitLabSnippetInfo.ID)
+		return filepath.Join(outputDirAbsolutePath, archivedDir(repo), repoSlug, repo.GitLabSnippetInfo.Title+"-"+repo.GitLabSnippetInfo.ID)
 	}
 
-	return filepath.Join(outputDirAbsolutePath, repoSlug)
+	return filepath.Join(outputDirAbsolutePath, archivedDir(repo), repoSlug)
+}
+
+// archiveDirName is the folder inside the output directory that --output-dir-archived clones archived repos into
+const archiveDirName = "_ghorg_archive"
+
+// archivedDir is _ghorg_archive when an archived repo is kept out of the main clone directory. --skip-archived wins, so a skipped repo never reaches here. With --preserve-dir the group's folders stay inside it. Wikis and snippets of an archived repo follow it.
+func archivedDir(repo scm.Repo) string {
+	if !repo.IsArchived || os.Getenv("GHORG_SKIP_ARCHIVED") == "true" || os.Getenv("GHORG_OUTPUT_DIR_ARCHIVED") != "true" {
+		return ""
+	}
+	return archiveDirName
+}
+
+// otherArchivePath returns where hostPath would be on the other side of _ghorg_archive: inside it when hostPath is
+// outside, and outside it when hostPath is inside. It returns "" for a path that is not in the output directory.
+func otherArchivePath(hostPath string) string {
+	rel, err := filepath.Rel(outputDirAbsolutePath, hostPath)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return ""
+	}
+
+	first, rest, _ := strings.Cut(rel, string(filepath.Separator))
+	if first == archiveDirName {
+		if rest == "" {
+			return ""
+		}
+		return filepath.Join(outputDirAbsolutePath, rest)
+	}
+	return filepath.Join(outputDirAbsolutePath, archiveDirName, rel)
+}
+
+// moveArchivedClone moves an existing clone into or out of _ghorg_archive when the repo was archived or unarchived, or
+// --output-dir-archived was turned on or off. The clone is then updated in place instead of cloned again, and is not
+// left behind at the old path for --prune to delete.
+func (rp *RepositoryProcessor) moveArchivedClone(repo *scm.Repo) {
+	if repoExistsLocally(*repo) {
+		return
+	}
+
+	from := otherArchivePath(repo.HostPath)
+	if from == "" {
+		return
+	}
+	if _, err := os.Stat(from); err != nil || !isGitRepository(from) {
+		return
+	}
+
+	if err := os.MkdirAll(filepath.Dir(repo.HostPath), 0o700); err != nil {
+		rp.addError(fmt.Sprintf("Could not move %s to %s, it will be cloned again. Error: %v", from, repo.HostPath, err))
+		return
+	}
+	if err := os.Rename(from, repo.HostPath); err != nil {
+		rp.addError(fmt.Sprintf("Could not move %s to %s, it will be cloned again. Error: %v", from, repo.HostPath, err))
+		return
+	}
+	colorlog.PrintInfo(fmt.Sprintf("Moved %s to %s", from, repo.HostPath))
 }
 
 // shouldPruneUntouched determines if a repository should be pruned as untouched
