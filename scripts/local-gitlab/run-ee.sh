@@ -1,6 +1,6 @@
 #! /bin/bash
 
-set -xv
+set -exv
 
 # Note: you will need to stop manually
 # docker stop gitlab
@@ -25,6 +25,8 @@ else
   GHORG_SSH_PORT=22
 fi
 
+# Only http (80) and ssh are published. The tests never use https, and port 443
+# can already be in use on GitHub hosted runners, which stops the container from starting.
 
 if [ "${PERSIST_GITLAB_LOCALLY}" == "true" ];then
   echo "Removing any previous install at path: ${GITLAB_HOME}"
@@ -35,7 +37,7 @@ if [ "${PERSIST_GITLAB_LOCALLY}" == "true" ];then
   docker run \
     -d=true \
     --hostname "${GITLAB_HOST}" \
-    --publish 443:443 --publish 80:80 --publish "${GHORG_SSH_PORT}":22 \
+    --publish 80:80 --publish "${GHORG_SSH_PORT}":22 \
     --name gitlab \
     gitlab/gitlab-ee:"${GITLAB_IMAGE_TAG}"
 else
@@ -43,7 +45,7 @@ else
   docker run \
     -d=true \
     --hostname "${GITLAB_HOST}" \
-    --publish 443:443 --publish 80:80 --publish "${GHORG_SSH_PORT}":22 \
+    --publish 80:80 --publish "${GHORG_SSH_PORT}":22 \
     --name gitlab \
     gitlab/gitlab-ee:"${GITLAB_IMAGE_TAG}"
 fi
