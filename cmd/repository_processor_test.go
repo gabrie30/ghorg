@@ -111,6 +111,8 @@ func (g *ExtendedMockGitClient) LfsFetchAll(repo scm.Repo) error {
 		return errors.New("mock lfs fetch error")
 	}
 	return g.MockGitClient.LfsFetchAll(repo)
+}
+
 func (g *ExtendedMockGitClient) Clean(repo scm.Repo) error {
 	g.cleanCalled = true
 	return g.MockGitClient.Clean(repo)
