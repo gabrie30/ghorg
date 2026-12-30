@@ -268,6 +268,10 @@ func runTokenCmd() {
 		if !isZero(os.Getenv("GHORG_GITEA_TOKEN")) {
 			return
 		}
+	case "codeberg":
+		if !isZero(os.Getenv("GHORG_CODEBERG_TOKEN")) {
+			return
+		}
 	case "sourcehut":
 		if !isZero(os.Getenv("GHORG_SOURCEHUT_TOKEN")) {
 			return
@@ -307,6 +311,8 @@ func runTokenCmd() {
 		_ = os.Setenv("GHORG_GITLAB_TOKEN", token)
 	case "gitea":
 		_ = os.Setenv("GHORG_GITEA_TOKEN", token)
+	case "codeberg":
+		_ = os.Setenv("GHORG_CODEBERG_TOKEN", token)
 	case "sourcehut":
 		_ = os.Setenv("GHORG_SOURCEHUT_TOKEN", token)
 	case "phorge":

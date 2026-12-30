@@ -108,6 +108,7 @@ func TestRunTokenCmd(t *testing.T) {
 		"GHORG_GITHUB_TOKEN",
 		"GHORG_GITLAB_TOKEN",
 		"GHORG_GITEA_TOKEN",
+		"GHORG_CODEBERG_TOKEN",
 		"GHORG_SOURCEHUT_TOKEN",
 		"GHORG_PHORGE_TOKEN",
 		"GHORG_BITBUCKET_USERNAME",
@@ -141,6 +142,12 @@ func TestRunTokenCmd(t *testing.T) {
 			expected: "gl-token",
 		},
 		{
+			name:     "codeberg_sets_token",
+			setup:    map[string]string{"GHORG_SCM_TYPE": "codeberg", "GHORG_TOKEN_CMD": "echo cb-token"},
+			checkEnv: "GHORG_CODEBERG_TOKEN",
+			expected: "cb-token",
+		},
+		{
 			name:     "phorge_sets_token",
 			setup:    map[string]string{"GHORG_SCM_TYPE": "phorge", "GHORG_TOKEN_CMD": "echo ph-token"},
 			checkEnv: "GHORG_PHORGE_TOKEN",
@@ -156,6 +163,12 @@ func TestRunTokenCmd(t *testing.T) {
 			name:     "existing_token_takes_precedence",
 			setup:    map[string]string{"GHORG_SCM_TYPE": "github", "GHORG_GITHUB_TOKEN": "already-set", "GHORG_TOKEN_CMD": "echo from-cmd"},
 			checkEnv: "GHORG_GITHUB_TOKEN",
+			expected: "already-set",
+		},
+		{
+			name:     "codeberg_existing_token_takes_precedence",
+			setup:    map[string]string{"GHORG_SCM_TYPE": "codeberg", "GHORG_CODEBERG_TOKEN": "already-set", "GHORG_TOKEN_CMD": "echo from-cmd"},
+			checkEnv: "GHORG_CODEBERG_TOKEN",
 			expected: "already-set",
 		},
 		{
