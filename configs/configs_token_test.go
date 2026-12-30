@@ -111,6 +111,7 @@ func TestRunTokenCmd(t *testing.T) {
 		"GHORG_CODEBERG_TOKEN",
 		"GHORG_SOURCEHUT_TOKEN",
 		"GHORG_PHORGE_TOKEN",
+		"GHORG_AZUREDEVOPS_TOKEN",
 		"GHORG_BITBUCKET_USERNAME",
 		"GHORG_BITBUCKET_API_EMAIL",
 		"GHORG_BITBUCKET_APP_PASSWORD",
@@ -152,6 +153,12 @@ func TestRunTokenCmd(t *testing.T) {
 			setup:    map[string]string{"GHORG_SCM_TYPE": "phorge", "GHORG_TOKEN_CMD": "echo ph-token"},
 			checkEnv: "GHORG_PHORGE_TOKEN",
 			expected: "ph-token",
+		},
+		{
+			name:     "azuredevops_sets_token",
+			setup:    map[string]string{"GHORG_SCM_TYPE": "azuredevops", "GHORG_TOKEN_CMD": "echo ado-token"},
+			checkEnv: "GHORG_AZUREDEVOPS_TOKEN",
+			expected: "ado-token",
 		},
 		{
 			name:     "output_is_trimmed",

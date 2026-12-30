@@ -37,6 +37,8 @@ Use ghorg to quickly clone all of an org's or user's repos into a single directo
   - [Install](https://github.com/gabrie30/ghorg#installation) | [Setup](https://github.com/gabrie30/ghorg#sourcehut-setup)  | [Examples](https://github.com/gabrie30/ghorg/blob/master/examples/sourcehut.md)
 - Phorge (Self Hosted Only)
   - [Install](https://github.com/gabrie30/ghorg#installation) | [Setup](https://github.com/gabrie30/ghorg#phorge-setup)  | [Examples](https://github.com/gabrie30/ghorg/blob/master/examples/phorge.md)
+- Azure DevOps (Services & Server)
+  - [Install](https://github.com/gabrie30/ghorg#installation) | [Setup](https://github.com/gabrie30/ghorg#azure-devops-setup)  | [Examples](https://github.com/gabrie30/ghorg/blob/master/examples/azuredevops.md)
 
 > The terminology used in ghorg is that of GitHub, mainly orgs/repos. GitLab and BitBucket use different terminology. There is a handy chart thanks to GitLab that translates terminology [here](https://about.gitlab.com/images/blogimages/gitlab-terminology.png). Note, some features may be different for certain providers.
 
@@ -198,6 +200,15 @@ Note: ghorg will respect the `XDG_CONFIG_HOME` [environment variable](https://wi
 > **Note on what gets cloned**: Phorge has no orgs and repos are not owned by users. Clone the repos tagged with a project using its hashtag, `ghorg clone <project_hashtag>`, or every repo using `ghorg clone all-repos`.
 
 > **For detailed examples and phorge-specific behavior, see [examples/phorge.md](https://github.com/gabrie30/ghorg/blob/master/examples/phorge.md)**
+
+### Azure DevOps Setup
+
+1. Create a [personal access token](https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate) with Code (Read)
+1. Update `GHORG_AZUREDEVOPS_TOKEN` in your `ghorg/conf.yaml` or use the (--token, -t) flag or place it in a file and add the path to `GHORG_AZUREDEVOPS_TOKEN`.
+1. Update `GHORG_SCM_TYPE` to `azuredevops` in your `ghorg/conf.yaml` or via cli flags. Azure DevOps Server also needs `GHORG_SCM_BASE_URL` set to the server root, for example `https://ado.example.com/tfs`, and the clone target is the collection (`DefaultCollection`). A server served over http additionally needs `--insecure-azuredevops-client`. The API version used is 7.0, which needs Server 2022 or newer.
+1. Clone an organization with `ghorg clone <org>`, or one project with `ghorg clone <org>/<project> --clone-type=user`. On Server those are `ghorg clone DefaultCollection` and `ghorg clone DefaultCollection/Project --clone-type=user`
+
+> **For detailed examples, see [examples/azuredevops.md](https://github.com/gabrie30/ghorg/blob/master/examples/azuredevops.md)**
 
 ### Bitbucket Setup
 
