@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 - Release archives now have GitHub build provenance attestations, see SECURITY.md to verify a download with `gh attestation verify`
 - Gitea and Codeberg private and internal repos cloned over https no longer keep the token in the `origin` remote in `.git/config`, or print it in messages such as `Success cloning` and `--dry-run` output. Running ghorg again resets the remote of clones it updates. Rotate tokens used with earlier versions if those clones or logs were shared
 - `ghorg reclone` now masks the token in the `> ghorg clone ...` line it prints for every form of `-t`/`--token`. Extra spaces before the value, an attached value (`-tTOKEN`), a second token flag, or an earlier argument ending in `-t` (an org named `my-org-t`) printed it in full
+- `ghorg reclone --list` now masks the token in each `cmd:` line the same way; it printed the `-t`/`--token` value in full
 
 ## [1.11.19] - 12/20/26
 ### Added

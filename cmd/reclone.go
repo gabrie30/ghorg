@@ -56,19 +56,7 @@ func reCloneFunc(cmd *cobra.Command, argz []string) {
 	}
 
 	if cmd.Flags().Changed("list") {
-		colorlog.PrintInfo("**************************************************************")
-		colorlog.PrintInfo("**** Available reclone commands and optional descriptions ****")
-		colorlog.PrintInfo("**************************************************************")
-		fmt.Println("")
-		for _, key := range sortedReCloneKeys(mapOfReClones) {
-			value := mapOfReClones[key]
-			colorlog.PrintInfo(fmt.Sprintf("- %s", key))
-			if value.Description != "" {
-				colorlog.PrintSubtleInfo(fmt.Sprintf("    description: %s", value.Description))
-			}
-			colorlog.PrintSubtleInfo(fmt.Sprintf("    cmd: %s", value.Cmd))
-			fmt.Println("")
-		}
+		printReCloneList(mapOfReClones)
 		os.Exit(0)
 	}
 
@@ -87,6 +75,25 @@ func reCloneFunc(cmd *cobra.Command, argz []string) {
 	}
 
 	printFinalOutput(argz, mapOfReClones)
+}
+
+// printReCloneList prints every reclone in reclone.yaml with its description and
+// cmd. The cmd goes through sanitizeCmd, the same as when the reclone runs, so
+// --list output never shows a token.
+func printReCloneList(reCloneMap map[string]ReClone) {
+	colorlog.PrintInfo("**************************************************************")
+	colorlog.PrintInfo("**** Available reclone commands and optional descriptions ****")
+	colorlog.PrintInfo("**************************************************************")
+	fmt.Println("")
+	for _, key := range sortedReCloneKeys(reCloneMap) {
+		value := reCloneMap[key]
+		colorlog.PrintInfo(fmt.Sprintf("- %s", key))
+		if value.Description != "" {
+			colorlog.PrintSubtleInfo(fmt.Sprintf("    description: %s", value.Description))
+		}
+		colorlog.PrintSubtleInfo(fmt.Sprintf("    cmd: %s", sanitizeCmd(value.Cmd)))
+		fmt.Println("")
+	}
 }
 
 func printFinalOutput(argz []string, reCloneMap map[string]ReClone) {
