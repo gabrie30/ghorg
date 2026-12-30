@@ -108,6 +108,8 @@ func setTokenFromFlag(cmd *cobra.Command) {
 			_ = os.Setenv("GHORG_SOURCEHUT_TOKEN", token)
 		} else if os.Getenv("GHORG_SCM_TYPE") == "phorge" {
 			_ = os.Setenv("GHORG_PHORGE_TOKEN", token)
+		} else if os.Getenv("GHORG_SCM_TYPE") == "azuredevops" {
+			_ = os.Setenv("GHORG_AZUREDEVOPS_TOKEN", token)
 		}
 	}
 }
@@ -353,6 +355,7 @@ func cloneFunc(cmd *cobra.Command, argz []string) {
 	syncBoolFlagToEnv(cmd, "insecure-bitbucket-client", "GHORG_INSECURE_BITBUCKET_CLIENT")
 	syncBoolFlagToEnv(cmd, "insecure-sourcehut-client", "GHORG_INSECURE_SOURCEHUT_CLIENT")
 	syncBoolFlagToEnv(cmd, "insecure-phorge-client", "GHORG_INSECURE_PHORGE_CLIENT")
+	syncBoolFlagToEnv(cmd, "insecure-azuredevops-client", "GHORG_INSECURE_AZUREDEVOPS_CLIENT")
 	syncBoolFlagToEnv(cmd, "skip-forks", "GHORG_SKIP_FORKS")
 	syncBoolFlagToEnv(cmd, "quiet", "GHORG_QUIET")
 	syncBoolFlagToEnv(cmd, "no-token", "GHORG_NO_TOKEN")

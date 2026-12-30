@@ -33,6 +33,9 @@ var (
 	// ErrNoPhorgeToken error message when token is not found
 	ErrNoPhorgeToken = errors.New("could not find a valid phorge token. GHORG_PHORGE_TOKEN or (--token, -t) flag must be set. Create a Conduit API token in your phorge settings then set it in your $HOME/.config/ghorg/conf.yaml or use the (--token, -t) flag, see 'Phorge Setup' in README.md")
 
+	// ErrNoAzureDevOpsToken error message when token is not found
+	ErrNoAzureDevOpsToken = errors.New("could not find a valid azure devops token. GHORG_AZUREDEVOPS_TOKEN or (--token, -t) flag must be set. Create a personal access token with Code (Read) then set it in your $HOME/.config/ghorg/conf.yaml or use the (--token, -t) flag, see 'Azure DevOps Setup' in README.md")
+
 	// ErrNoSourcehutToken error message when token is not found
 	ErrNoSourcehutToken = errors.New("could not find a valid sourcehut token. GHORG_SOURCEHUT_TOKEN or (--token, -t) flag must be set. Create a token from sourcehut then set it in your $HOME/.config/ghorg/conf.yaml or use the (--token, -t) flag, see 'Sourcehut Setup' in README.md")
 
@@ -280,6 +283,10 @@ func runTokenCmd() {
 		if !isZero(os.Getenv("GHORG_PHORGE_TOKEN")) {
 			return
 		}
+	case "azuredevops":
+		if !isZero(os.Getenv("GHORG_AZUREDEVOPS_TOKEN")) {
+			return
+		}
 	case "bitbucket":
 		if !isZero(os.Getenv("GHORG_BITBUCKET_APP_PASSWORD")) || !isZero(os.Getenv("GHORG_BITBUCKET_OAUTH_TOKEN")) || !isZero(os.Getenv("GHORG_BITBUCKET_API_TOKEN")) {
 			return
@@ -317,6 +324,8 @@ func runTokenCmd() {
 		_ = os.Setenv("GHORG_SOURCEHUT_TOKEN", token)
 	case "phorge":
 		_ = os.Setenv("GHORG_PHORGE_TOKEN", token)
+	case "azuredevops":
+		_ = os.Setenv("GHORG_AZUREDEVOPS_TOKEN", token)
 	case "bitbucket":
 		// Mirror the keychain fallback's credential selection: app password when
 		// a username is set, API token when an API email is set, else oauth.
@@ -348,6 +357,8 @@ func GetOrSetToken() {
 		getOrSetSourcehutToken()
 	case "phorge":
 		getOrSetPhorgeToken()
+	case "azuredevops":
+		getOrSetAzureDevOpsToken()
 	}
 }
 
@@ -483,6 +494,14 @@ func getOrSetPhorgeToken() {
 	}
 }
 
+func getOrSetAzureDevOpsToken() {
+	token := os.Getenv("GHORG_AZUREDEVOPS_TOKEN")
+
+	if IsFilePath(token) {
+		_ = os.Setenv("GHORG_AZUREDEVOPS_TOKEN", GetTokenFromFile(token))
+	}
+}
+
 // VerifyTokenSet checks to make sure env is set for the correct scm provider
 func VerifyTokenSet() error {
 
@@ -517,6 +536,10 @@ func VerifyTokenSet() error {
 
 	if scmProvider == "phorge" && os.Getenv("GHORG_PHORGE_TOKEN") == "" {
 		return ErrNoPhorgeToken
+	}
+
+	if scmProvider == "azuredevops" && os.Getenv("GHORG_AZUREDEVOPS_TOKEN") == "" {
+		return ErrNoAzureDevOpsToken
 	}
 
 	if scmProvider == "bitbucket" {
@@ -565,6 +588,8 @@ func GetCloudScmTypeHostnames() string {
 		// Phorge has no hosted cloud offering, so there is no hostname to fall back to
 		colorlog.PrintErrorAndExit("GHORG_SCM_BASE_URL or the (--base-url) flag must be set when GHORG_SCM_TYPE is phorge")
 		return ""
+	case "azuredevops":
+		return "dev.azure.com"
 	default:
 		colorlog.PrintErrorAndExit("Unsupported GHORG_SCM_TYPE")
 		return ""
