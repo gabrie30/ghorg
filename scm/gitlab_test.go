@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strconv"
@@ -187,82 +188,189 @@ func TestGitlabGetTopLevelGroups_Pagination(t *testing.T) {
 }
 
 // Above 10,000 records GitLab sends X-Next-Page but neither X-Total nor X-Total-Pages.
-func TestGitlabPaginationWithoutTotalPages(t *testing.T) {
-	t.Setenv("GHORG_CLONE_WIKI", "false")
+func TestGitlabGetTopLevelGroups_WithoutTotalPages(t *testing.T) {
 	const pages = 3
 	var requested []string
 	failPage, repeatPage := "", ""
-	list := func(item string) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
-			page := r.URL.Query().Get("page")
-			requested = append(requested, page)
-			if page == failPage {
-				http.Error(w, `{"message": "403 Forbidden"}`, http.StatusForbidden)
-				return
-			}
-			if page == repeatPage && len(requested) < 10 {
-				w.Header().Set("X-Next-Page", page)
-			} else if n, _ := strconv.Atoi(page); n < pages {
-				w.Header().Set("X-Next-Page", strconv.Itoa(n+1))
-			}
-			_, _ = fmt.Fprintf(w, item, page)
-		}
-	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v4/groups", list(`[{"id":%[1]s,"full_path":"path-%[1]s"}]`))
-	mux.HandleFunc("/api/v4/groups/team/projects", list(`[{"id":%[1]s,"path_with_namespace":"path-%[1]s"}]`))
+	mux.HandleFunc("/api/v4/groups", func(w http.ResponseWriter, r *http.Request) {
+		page := r.URL.Query().Get("page")
+		requested = append(requested, page)
+		if page == failPage {
+			http.Error(w, `{"message": "403 Forbidden"}`, http.StatusForbidden)
+			return
+		}
+		if page == repeatPage && len(requested) < 10 {
+			w.Header().Set("X-Next-Page", page)
+		} else if n, _ := strconv.Atoi(page); n < pages {
+			w.Header().Set("X-Next-Page", strconv.Itoa(n+1))
+		}
+		_, _ = fmt.Fprintf(w, `[{"id":%[1]s,"full_path":"path-%[1]s"}]`, page)
+	})
 	server := httptest.NewServer(mux)
 	defer server.Close()
 	client, err := gitlab.NewClient("token", gitlab.WithBaseURL(server.URL))
 	if err != nil {
 		t.Fatal(err)
 	}
+	fetch := func() ([]string, error) {
+		groups, err := Gitlab{Client: client}.GetTopLevelGroups()
+		var paths []string
+		for _, g := range groups {
+			paths = append(paths, g.FullPath)
+		}
+		return paths, err
+	}
 
-	for name, fetch := range map[string]func() ([]string, error){
-		"groups": func() ([]string, error) {
-			groups, err := Gitlab{Client: client}.GetTopLevelGroups()
-			var paths []string
-			for _, g := range groups {
-				paths = append(paths, g.FullPath)
-			}
-			return paths, err
-		},
-		"group projects": func() ([]string, error) {
-			repos, err := Gitlab{Client: client}.GetGroupRepos("team")
-			var paths []string
-			for _, r := range repos {
-				paths = append(paths, r.Path)
-			}
-			return paths, err
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			requested, failPage, repeatPage = nil, "", ""
-			got, err := fetch()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if want := []string{"path-1", "path-2", "path-3"}; !slices.Equal(got, want) {
-				t.Errorf("Expected %v, got %v", want, got)
-			}
-			if want := []string{"1", "2", "3"}; !slices.Equal(requested, want) {
-				t.Errorf("Expected requests for pages %v, got %v", want, requested)
-			}
+	got, err := fetch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"path-1", "path-2", "path-3"}; !slices.Equal(got, want) {
+		t.Errorf("Expected %v, got %v", want, got)
+	}
+	if want := []string{"1", "2", "3"}; !slices.Equal(requested, want) {
+		t.Errorf("Expected requests for pages %v, got %v", want, requested)
+	}
 
-			// --prune would delete the clones missing from a partial list
-			failPage = "3"
-			if got, err := fetch(); err == nil || len(got) != 0 {
-				t.Errorf("Expected an error and no partial list when a page fails, got %v, %v", got, err)
-			}
+	// --prune would delete the clones missing from a partial list
+	failPage = "3"
+	if got, err := fetch(); err == nil || len(got) != 0 {
+		t.Errorf("Expected an error and no partial list when a page fails, got %v, %v", got, err)
+	}
 
-			requested, failPage, repeatPage = nil, "", "2"
-			if got, err := fetch(); err == nil || len(got) != 0 {
-				t.Errorf("Expected an error when X-Next-Page repeats a page, got %v, %v", got, err)
+	requested, failPage, repeatPage = nil, "", "2"
+	if got, err := fetch(); err == nil || len(got) != 0 {
+		t.Errorf("Expected an error when X-Next-Page repeats a page, got %v, %v", got, err)
+	}
+	if want := []string{"1", "2"}; !slices.Equal(requested, want) {
+		t.Errorf("Expected requests for pages %v, got %v", want, requested)
+	}
+}
+
+// Above 10,000 projects GitLab sends X-Next-Page but no page count, so ghorg lists the projects again with keyset
+// pagination. Each keyset page starts after the last id seen, and GitLab names the next page in the Link header.
+func TestGitlabGetGroupRepos_KeysetWithoutTotalPages(t *testing.T) {
+	t.Setenv("GHORG_CLONE_WIKI", "false")
+	const projects = 3
+	var requested []url.Values
+	failAfter, repeatAfter, ignoreKeyset := -1, -1, false
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v4/groups/team/projects", func(w http.ResponseWriter, r *http.Request) {
+		query := r.URL.Query()
+		requested = append(requested, query)
+		if query.Get("pagination") != "keyset" {
+			// Offset page 1, newest project first
+			w.Header().Set("X-Next-Page", "2")
+			_, _ = fmt.Fprintf(w, `[{"id":%[1]d,"path_with_namespace":"path-%[1]d"}]`, projects)
+			return
+		}
+
+		// Like GitLab, the next link repeats every query parameter of the request
+		var prev int
+		next := r.URL.Query()
+		if ignoreKeyset {
+			// Self-managed GitLab without the keyset_pagination_on_group_projects_api feature flag sends offset links
+			page, _ := strconv.Atoi(query.Get("page"))
+			prev = max(page, 1) - 1
+			next.Set("page", strconv.Itoa(prev+2))
+		} else {
+			prev, _ = strconv.Atoi(query.Get("id_after"))
+			next.Set("page", "1")
+			next.Set("id_after", strconv.Itoa(prev+1))
+		}
+		if prev == failAfter {
+			http.Error(w, `{"message": "403 Forbidden"}`, http.StatusForbidden)
+			return
+		}
+		id := prev + 1
+		if id < projects {
+			if prev == repeatAfter && len(requested) < 10 {
+				next = query
 			}
-			if want := []string{"1", "2"}; !slices.Equal(requested, want) {
-				t.Errorf("Expected requests for pages %v, got %v", want, requested)
+			w.Header().Set("Link", fmt.Sprintf(`<http://%s%s?%s>; rel="next"`, r.Host, r.URL.Path, next.Encode()))
+		}
+		_, _ = fmt.Fprintf(w, `[{"id":%[1]d,"path_with_namespace":"path-%[1]d"}]`, id)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	client, err := gitlab.NewClient("token", gitlab.WithBaseURL(server.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fetch := func() ([]string, error) {
+		repos, err := Gitlab{Client: client}.GetGroupRepos("team")
+		var paths []string
+		for _, r := range repos {
+			paths = append(paths, r.Path)
+		}
+		return paths, err
+	}
+
+	got, err := fetch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The newest project, already on the offset page, is listed once
+	if want := []string{"path-1", "path-2", "path-3"}; !slices.Equal(got, want) {
+		t.Errorf("Expected %v, got %v", want, got)
+	}
+	if len(requested) != 1+projects {
+		t.Fatalf("Expected %d requests, got %v", 1+projects, requested)
+	}
+	if requested[0].Get("page") != "1" || requested[0].Has("pagination") {
+		t.Errorf("Expected the first request for offset page 1, got %v", requested[0])
+	}
+	for i, query := range requested[1:] {
+		// GitLab only uses keyset pagination for a request without a page, or with page 1 and a cursor
+		page, idAfter := "", ""
+		if i > 0 {
+			page, idAfter = "1", strconv.Itoa(i)
+		}
+		for key, want := range map[string]string{
+			"pagination":        "keyset",
+			"order_by":          "id",
+			"sort":              "asc",
+			"per_page":          strconv.Itoa(perPage),
+			"include_subgroups": "true",
+			"page":              page,
+			"id_after":          idAfter,
+		} {
+			if got := query.Get(key); got != want {
+				t.Errorf("Expected %s=%q in keyset request %d, got %q", key, want, i+1, got)
 			}
-		})
+		}
+	}
+
+	// --prune would delete the clones missing from a partial list
+	requested, failAfter = nil, 2
+	if got, err := fetch(); err == nil || len(got) != 0 {
+		t.Errorf("Expected an error and no partial list when a keyset page fails, got %v, %v", got, err)
+	}
+
+	requested, failAfter, repeatAfter = nil, -1, 1
+	if got, err := fetch(); err == nil || len(got) != 0 {
+		t.Errorf("Expected an error when the Link header repeats a page, got %v, %v", got, err)
+	}
+	if len(requested) != 3 {
+		t.Errorf("Expected 3 requests, got %v", requested)
+	}
+
+	// Self-managed GitLab ignores pagination=keyset unless the feature flag is on, and its offset links are followed
+	requested, repeatAfter, ignoreKeyset = nil, -1, true
+	got, err = fetch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"path-1", "path-2", "path-3"}; !slices.Equal(got, want) {
+		t.Errorf("Expected %v, got %v", want, got)
+	}
+	var pages []string
+	for _, query := range requested[1:] {
+		pages = append(pages, query.Get("page"))
+	}
+	if want := []string{"", "2", "3"}; !slices.Equal(pages, want) {
+		t.Errorf("Expected offset links for pages %v to be followed, got %v", want, pages)
 	}
 }
 

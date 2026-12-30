@@ -388,20 +388,62 @@ func (c Gitlab) GetGroupRepos(targetGroup string) ([]Repo, error) {
 		return []Repo{}, err
 	}
 
-	// If only one page, or no page count, there is nothing to fetch in parallel
+	// If only one page, return immediately
+	if resp.TotalPages <= 1 && resp.NextPage == 0 {
+		return c.filter(targetGroup, ps), nil
+	}
+
+	// More pages but no page count: GitLab leaves it out above 10,000 records, see
+	// https://docs.gitlab.com/api/rest/#pagination-response-headers. List the projects again with keyset pagination
 	if resp.TotalPages <= 1 {
-		rest, err := followNextPages(resp.NextPage, func(page int64) ([]*gitlab.Project, *gitlab.Response, error) {
-			opt.Page = page
-			return c.Groups.ListGroupProjects(targetGroup, opt)
-		})
+		ps, err = c.listGroupProjectsKeyset(targetGroup, *opt)
 		if err != nil {
 			return nil, err
 		}
-		return c.filter(targetGroup, append(ps, rest...)), nil
+		return c.filter(targetGroup, ps), nil
 	}
 
 	// Multiple pages - fetch remaining pages in parallel
 	return c.fetchGroupReposParallel(targetGroup, ps, int(resp.TotalPages))
+}
+
+// listGroupProjectsKeyset lists all projects of a group with keyset pagination, ordered by id. Each page starts after
+// the last id seen. With offset pages fetched one after another, a project deleted from a page already fetched moves
+// every later project up one place, so one is skipped and --prune would delete its clone.
+//
+// GitLab.com honors keyset pagination here. Self-managed GitLab only does with the keyset_pagination_on_group_projects_api
+// feature flag on, which is off by default since GitLab 19.7. Otherwise it sends offset page links, which are followed
+// the same way, so all projects are still listed but without that protection
+func (c Gitlab) listGroupProjectsKeyset(targetGroup string, opt gitlab.ListGroupProjectsOptions) ([]*gitlab.Project, error) {
+	opt.Pagination = "keyset"
+	opt.Page = 0
+	opt.OrderBy = gitlab.Ptr("id")
+	opt.Sort = gitlab.Ptr("asc")
+
+	var all []*gitlab.Project
+	var nextLink string
+	for {
+		var options []gitlab.RequestOptionFunc
+		if nextLink != "" {
+			options = append(options, gitlab.WithKeysetPaginationParameters(nextLink))
+		}
+
+		ps, resp, err := c.Groups.ListGroupProjects(targetGroup, &opt, options...)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, ps...)
+
+		if resp.NextLink == "" {
+			return all, nil
+		}
+
+		// Guard against a malformed response that would loop forever
+		if resp.NextLink == nextLink {
+			return nil, fmt.Errorf("gitlab returned the same next page link twice for group '%s'", targetGroup)
+		}
+		nextLink = resp.NextLink
+	}
 }
 
 // GetUserRepos gets all of a users gitlab repos
