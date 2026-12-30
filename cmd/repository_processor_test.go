@@ -15,6 +15,8 @@ type ExtendedMockGitClient struct {
 	shouldFailClone             bool
 	shouldFailCheckout          bool
 	shouldFailSetOrigin         bool
+	shouldFailPull              bool
+	shouldFailLfsFetch          bool
 	shouldReturnEmptyRepo       bool
 	shouldReturnDirtyStatus     bool
 	shouldFailShortStatus       bool
@@ -95,6 +97,20 @@ func (g *ExtendedMockGitClient) CheckoutBranch(repo scm.Repo, branch string) err
 	g.checkoutBranchCalled = true
 	g.checkoutBranchArg = branch
 	return nil
+}
+
+func (g *ExtendedMockGitClient) Pull(repo scm.Repo) error {
+	if g.shouldFailPull {
+		return errors.New("mock pull error")
+	}
+	return g.MockGitClient.Pull(repo)
+}
+
+func (g *ExtendedMockGitClient) LfsFetchAll(repo scm.Repo) error {
+	if g.shouldFailLfsFetch {
+		return errors.New("mock lfs fetch error")
+	}
+	return g.MockGitClient.LfsFetchAll(repo)
 }
 
 func (g *ExtendedMockGitClient) Clean(repo scm.Repo) error {
@@ -1280,6 +1296,50 @@ func TestRepositoryProcessor_ProtectLocal_RestoresBranchWhenDifferent(t *testing
 	}
 	if mockGit.checkoutBranchArg != "feature-branch" {
 		t.Errorf("Expected CheckoutBranch to be called with 'feature-branch', got '%s'", mockGit.checkoutBranchArg)
+	}
+}
+
+func TestRepositoryProcessor_ProtectLocal_RestoresBranchAfterFailure(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+	_ = os.Setenv("GHORG_PROTECT_LOCAL", "true")
+	_ = os.Setenv("GHORG_FETCH_GIT_LFS", "true")
+
+	tests := map[string]func(*ExtendedMockGitClient){
+		"pull fails":         func(g *ExtendedMockGitClient) { g.shouldFailPull = true },
+		"lfs fetch fails":    func(g *ExtendedMockGitClient) { g.shouldFailLfsFetch = true },
+		"origin reset fails": func(g *ExtendedMockGitClient) { g.shouldFailSetOrigin = true },
+	}
+
+	for name, fail := range tests {
+		t.Run(name, func(t *testing.T) {
+			mockGit := NewExtendedMockGit()
+			mockGit.currentBranch = "feature-branch"
+			fail(mockGit)
+			processor := NewRepositoryProcessor(mockGit)
+
+			repo := scm.Repo{
+				Name:        "test-repo",
+				URL:         "https://github.com/org/test-repo",
+				CloneBranch: "main",
+				HostPath:    t.TempDir(),
+			}
+
+			var action string
+			if processor.handleExistingRepository(&repo, &action) {
+				t.Error("Expected handleExistingRepository to report a failure")
+			}
+
+			stats := processor.GetStats()
+			if len(stats.CloneErrors) != 1 {
+				t.Errorf("Expected 1 clone error, got %v", stats.CloneErrors)
+			}
+			if stats.PulledCount != 0 {
+				t.Errorf("Expected pulled count to be 0, got %d", stats.PulledCount)
+			}
+			if mockGit.checkoutBranchArg != "feature-branch" {
+				t.Errorf("Expected CheckoutBranch to be called with 'feature-branch', got '%s'", mockGit.checkoutBranchArg)
+			}
+		})
 	}
 }
 
