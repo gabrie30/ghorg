@@ -114,22 +114,22 @@ func Test_sanitizeCmd(t *testing.T) {
 		{
 			name: "shorthand with space",
 			args: args{cmd: "ghorg clone foo -t bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2"},
-			want: "ghorg clone foo -t XXXXXXX ",
+			want: "ghorg clone foo -t XXXXXXX",
 		},
 		{
 			name: "shorthand with equals",
 			args: args{cmd: "ghorg clone foo -t=bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2"},
-			want: "ghorg clone foo -t=XXXXXXX ",
+			want: "ghorg clone foo -t=XXXXXXX",
 		},
 		{
 			name: "longhand with space",
 			args: args{cmd: "ghorg clone foo --token bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2"},
-			want: "ghorg clone foo --token XXXXXXX ",
+			want: "ghorg clone foo --token XXXXXXX",
 		},
 		{
 			name: "longhand with equals",
 			args: args{cmd: "ghorg clone foo --token=bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2"},
-			want: "ghorg clone foo --token=XXXXXXX ",
+			want: "ghorg clone foo --token=XXXXXXX",
 		},
 		{
 			name: "shorthand with equals does not pick up other flags with t",
@@ -140,6 +140,31 @@ func Test_sanitizeCmd(t *testing.T) {
 			name: "shorthand with space does not pick up other flags with t",
 			args: args{cmd: "ghorg clone foo -t bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2 --topics=foo,bar"},
 			want: "ghorg clone foo -t XXXXXXX --topics=foo,bar",
+		},
+		{
+			name: "org name ending in -t is not taken for the flag",
+			args: args{cmd: "ghorg clone --token=bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2 my-org-t --scm=github"},
+			want: "ghorg clone --token=XXXXXXX my-org-t --scm=github",
+		},
+		{
+			name: "shorthand with extra spaces",
+			args: args{cmd: "ghorg clone foo -t  bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2 --topics=foo"},
+			want: "ghorg clone foo -t  XXXXXXX --topics=foo",
+		},
+		{
+			name: "shorthand with value attached",
+			args: args{cmd: "ghorg clone foo -tbGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2"},
+			want: "ghorg clone foo -tXXXXXXX",
+		},
+		{
+			name: "longhand with extra spaces",
+			args: args{cmd: "ghorg clone foo --token  bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2 --scm=github"},
+			want: "ghorg clone foo --token  XXXXXXX --scm=github",
+		},
+		{
+			name: "every token flag is masked",
+			args: args{cmd: "ghorg clone foo -t AAAA --token=BBBB --topics=x"},
+			want: "ghorg clone foo -t XXXXXXX --token=XXXXXXX --topics=x",
 		},
 	}
 	for _, tt := range tests {

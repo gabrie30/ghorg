@@ -192,6 +192,24 @@ func TestReplaceSSHHostname(t *testing.T) {
 		}
 	})
 
+	t.Run("When URL uses ssh scheme with port", func(tt *testing.T) {
+		originalURL := "ssh://git@bitbucket.example.com:7999/proj/repo.git"
+		want := "ssh://git@bitbucket-alias:7999/proj/repo.git"
+		got := ReplaceSSHHostname(originalURL, "bitbucket-alias")
+		if want != got {
+			tt.Errorf("Expected %v, got: %v", want, got)
+		}
+	})
+
+	t.Run("When URL uses ssh scheme without user or port", func(tt *testing.T) {
+		originalURL := "ssh://gitlab.example.com/group/repo.git"
+		want := "ssh://my-gitlab/group/repo.git"
+		got := ReplaceSSHHostname(originalURL, "my-gitlab")
+		if want != got {
+			tt.Errorf("Expected %v, got: %v", want, got)
+		}
+	})
+
 	t.Run("When hostname has subdomain", func(tt *testing.T) {
 		originalURL := "git@git.company.example.com:org/repo.git"
 		want := "git@my-gitlab:org/repo.git"

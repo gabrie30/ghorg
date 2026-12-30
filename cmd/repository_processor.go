@@ -295,8 +295,11 @@ func (rp *RepositoryProcessor) handleExistingRepository(repo *scm.Repo, action *
 		if os.Getenv("GHORG_BACKUP") != "true" && os.Getenv("GHORG_NO_CLEAN") != "true" {
 			hasChanges, reason, err := rp.hasLocalChanges(repo)
 			if err != nil {
-				rp.addInfo(fmt.Sprintf("Could not check for local changes on %s: %v", repo.Name, err))
-			} else if hasChanges {
+				// The clone might hold local work, so leave it alone
+				rp.addError(fmt.Sprintf("Could not check for local changes, no changes made on: %s Error: %v", repo.Name, err))
+				return false
+			}
+			if hasChanges {
 				rp.addProtected(repo.HostPath)
 				colorlog.PrintInfo(fmt.Sprintf("Skipping %s: %s (--protect-local)", repo.URL, reason))
 				return false
@@ -344,20 +347,20 @@ func (rp *RepositoryProcessor) handleExistingRepository(repo *scm.Repo, action *
 	err = rp.git.SetOrigin(*repo)
 	if err != nil {
 		rp.addError(fmt.Sprintf("Problem resetting remote: %s Error: %v", repo.Name, err))
-		return false
+		success = false
 	}
 
-	// Return success after ensuring tokens are stripped
-	if !success {
-		return false
-	}
-
-	// Restore original branch if protect-local is enabled and we were on a different branch
+	// Restore original branch if protect-local is enabled and we were on a different branch, even
+	// after a failure: a failed pull or LFS fetch leaves the clone branch checked out
 	if shouldRestoreBranch {
 		err = rp.git.CheckoutBranch(*repo, originalBranch)
 		if err != nil {
 			rp.addInfo(fmt.Sprintf("Could not restore branch %s on %s: %v", originalBranch, repo.Name, err))
 		}
+	}
+
+	if !success {
+		return false
 	}
 
 	rp.mutex.Lock()

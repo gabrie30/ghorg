@@ -15,10 +15,15 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 - `--gitlab-group-match-regex` finding no repos with `all-groups`, and `--gitlab-group-exclude-match-regex` excluding groups by their numeric ID; both now only match project paths; thanks @ksuvar
 - An invalid `--match-regex`, `--exclude-match-regex`, `--gitlab-group-match-regex` or `--gitlab-group-exclude-match-regex` now stops ghorg with an error naming the setting before anything is fetched, instead of a panic
 - Spaces around a line in the `ghorgonly`, `ghorgignore` and target repos files no longer keep it from matching
+- `GHORG_TOKEN_CMD` and the reclone `token_cmd` being ignored with `--scm=codeberg`
+- `--token` or `GHORG_BITBUCKET_OAUTH_TOKEN` with a path to a file sending the path itself as the token with `--scm=bitbucket`
+- `--protect-local` leaving a repo on the default branch when the pull or the Git LFS fetch failed; the branch you had checked out is now restored in that case too
+- `--protect-local` discarding uncommitted changes and untracked files when `GHORG_DEBUG` is set; a clone that cannot be checked for local changes is now skipped. `--fetch-git-lfs`, `--prune-untouched` and the new commits count also work with `GHORG_DEBUG` set
 - GitLab groups with more than 10,000 projects, and instances with more than 10,000 top level groups, now return all of them; only the first 100 were found, and `--prune` deleted the clones of the others
 ### Security
 - Release archives now have GitHub build provenance attestations, see SECURITY.md to verify a download with `gh attestation verify`
 - Gitea and Codeberg private and internal repos cloned over https no longer keep the token in the `origin` remote in `.git/config`, or print it in messages such as `Success cloning` and `--dry-run` output. Running ghorg again resets the remote of clones it updates. Rotate tokens used with earlier versions if those clones or logs were shared
+- `ghorg reclone` now masks the token in the `> ghorg clone ...` line it prints for every form of `-t`/`--token`. Extra spaces before the value, an attached value (`-tTOKEN`), a second token flag, or an earlier argument ending in `-t` (an org named `my-org-t`) printed it in full
 
 ## [1.11.19] - 12/20/26
 ### Added

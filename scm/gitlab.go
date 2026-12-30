@@ -36,7 +36,8 @@ func (Gitlab) GetType() string {
 }
 
 func (Gitlab) rootLevelSnippet(url string) bool {
-	baseURL := os.Getenv("GHORG_SCM_BASE_URL")
+	// A base url from conf.yaml or the environment ends with a slash
+	baseURL := strings.TrimSuffix(os.Getenv("GHORG_SCM_BASE_URL"), "/")
 	if baseURL != "" {
 		customSnippetPattern := regexp.MustCompile(`^` + baseURL + `/-/snippets/\d+$`)
 		return customSnippetPattern.MatchString(url)
@@ -195,29 +196,9 @@ func (c Gitlab) GetTopLevelGroups() ([]*gitlab.Group, error) {
 // ssh clone target url git@gitlab.com:ghorg-test-group/subgroup-2/foobar.git
 // ssh snippet clone url git@gitlab.com:ghorg-test-group/subgroup-2/foobar/snippets/3711587.git
 func (c Gitlab) createRepoSnippetCloneURL(cloneTargetURL string, snippetID string) string {
-
-	// Split the cloneTargetURL into two parts at the ".git"
-	parts := strings.Split(cloneTargetURL, ".git")
-	// Insert the "/snippets/:id" before the ".git"
-	cloneURL := parts[0] + "/snippets/" + snippetID + ".git"
-
-	if os.Getenv("GHORG_CLONE_PROTOCOL") == "https" {
-		return cloneURL
-	}
-
-	// git@gitlab.example.com:local-gitlab-group3/subgroup-a/subgroup-b/subgroup_b_repo_1/snippets/12.git
-
-	// http://gitlab.example.com/snippets/1.git
-	if os.Getenv("GHORG_INSECURE_GITLAB_CLIENT") == "true" {
-		cloneURL = strings.Replace(cloneURL, "http://", "git@", 1)
-	} else {
-		cloneURL = strings.Replace(cloneURL, "https://", "git@", 1)
-	}
-	// git@gitlab.example.com/snippets/1.git
-	cloneURL = strings.Replace(cloneURL, "/", ":", 1)
-	// git@gitlab.example.com:snippets/1.git
-	// Apply custom SSH hostname if configured
-	return ReplaceSSHHostname(cloneURL, os.Getenv("GHORG_SSH_HOSTNAME"))
+	// The clone target url already has the protocol, token and ssh hostname to use.
+	// Only trim the trailing ".git", the host or the repo name can contain it too.
+	return strings.TrimSuffix(cloneTargetURL, ".git") + "/snippets/" + snippetID + ".git"
 }
 
 // hosted example

@@ -108,6 +108,7 @@ func TestRunTokenCmd(t *testing.T) {
 		"GHORG_GITHUB_TOKEN",
 		"GHORG_GITLAB_TOKEN",
 		"GHORG_GITEA_TOKEN",
+		"GHORG_CODEBERG_TOKEN",
 		"GHORG_SOURCEHUT_TOKEN",
 		"GHORG_PHORGE_TOKEN",
 		"GHORG_BITBUCKET_USERNAME",
@@ -141,6 +142,12 @@ func TestRunTokenCmd(t *testing.T) {
 			expected: "gl-token",
 		},
 		{
+			name:     "codeberg_sets_token",
+			setup:    map[string]string{"GHORG_SCM_TYPE": "codeberg", "GHORG_TOKEN_CMD": "echo cb-token"},
+			checkEnv: "GHORG_CODEBERG_TOKEN",
+			expected: "cb-token",
+		},
+		{
 			name:     "phorge_sets_token",
 			setup:    map[string]string{"GHORG_SCM_TYPE": "phorge", "GHORG_TOKEN_CMD": "echo ph-token"},
 			checkEnv: "GHORG_PHORGE_TOKEN",
@@ -156,6 +163,12 @@ func TestRunTokenCmd(t *testing.T) {
 			name:     "existing_token_takes_precedence",
 			setup:    map[string]string{"GHORG_SCM_TYPE": "github", "GHORG_GITHUB_TOKEN": "already-set", "GHORG_TOKEN_CMD": "echo from-cmd"},
 			checkEnv: "GHORG_GITHUB_TOKEN",
+			expected: "already-set",
+		},
+		{
+			name:     "codeberg_existing_token_takes_precedence",
+			setup:    map[string]string{"GHORG_SCM_TYPE": "codeberg", "GHORG_CODEBERG_TOKEN": "already-set", "GHORG_TOKEN_CMD": "echo from-cmd"},
+			checkEnv: "GHORG_CODEBERG_TOKEN",
 			expected: "already-set",
 		},
 		{
@@ -205,6 +218,41 @@ func TestRunTokenCmd(t *testing.T) {
 			t.Errorf("GHORG_GITHUB_TOKEN = %q, expected empty", got)
 		}
 	})
+}
+
+func TestGetOrSetTokenReadsBitbucketTokenFile(t *testing.T) {
+	const fileToken = "token-from-file"
+	const literalToken = "literal-token"
+
+	tokenEnvs := []string{
+		"GHORG_BITBUCKET_API_TOKEN",
+		"GHORG_BITBUCKET_APP_PASSWORD",
+		"GHORG_BITBUCKET_OAUTH_TOKEN",
+	}
+
+	tokenFile := filepath.Join(t.TempDir(), "token.txt")
+	if err := os.WriteFile(tokenFile, []byte(fileToken+"\n"), 0o600); err != nil {
+		t.Fatalf("Failed to write the token file: %v", err)
+	}
+
+	for _, env := range tokenEnvs {
+		for value, want := range map[string]string{tokenFile: fileToken, literalToken: literalToken} {
+			t.Run(env+"_"+want, func(t *testing.T) {
+				t.Setenv("GHORG_SCM_TYPE", "bitbucket")
+				t.Setenv("GHORG_TOKEN_CMD", "")
+				for _, e := range tokenEnvs {
+					t.Setenv(e, "")
+				}
+				t.Setenv(env, value)
+
+				GetOrSetToken()
+
+				if got := os.Getenv(env); got != want {
+					t.Errorf("%s = %q, expected %q", env, got, want)
+				}
+			})
+		}
+	}
 }
 
 func TestGetTokenFromFileNonExistent(t *testing.T) {

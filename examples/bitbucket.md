@@ -28,6 +28,8 @@ $HOME/ghorg
 
 1. Bitbucket has three authentication methods: **API tokens** (recommended for Cloud), **app passwords** (legacy, deprecated by Atlassian), and **OAuth/PAT tokens** (Bitbucket Server). Which flags you pair with `--token` determines the method, see the sections below.
 
+1. The `--token` flag also accepts a path to a file containing the token e.g. `--token=~/.config/ghorg/bitbucket-token.txt`.
+
 1. `--skip-archived`, `--skip-forks`, and `--topics` are not supported on Bitbucket; the other filtering flags (regex, prefix, ghorgignore, etc.) all work.
 
 1. Running the same clone a second time will `git pull` and `git clean` every repo, overwriting local changes. If you work inside the clone directory use `--no-clean` or `--protect-local` (see [Don't miss these features](#dont-miss-these-features)).

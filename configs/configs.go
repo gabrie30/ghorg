@@ -268,6 +268,10 @@ func runTokenCmd() {
 		if !isZero(os.Getenv("GHORG_GITEA_TOKEN")) {
 			return
 		}
+	case "codeberg":
+		if !isZero(os.Getenv("GHORG_CODEBERG_TOKEN")) {
+			return
+		}
 	case "sourcehut":
 		if !isZero(os.Getenv("GHORG_SOURCEHUT_TOKEN")) {
 			return
@@ -307,6 +311,8 @@ func runTokenCmd() {
 		_ = os.Setenv("GHORG_GITLAB_TOKEN", token)
 	case "gitea":
 		_ = os.Setenv("GHORG_GITEA_TOKEN", token)
+	case "codeberg":
+		_ = os.Setenv("GHORG_CODEBERG_TOKEN", token)
 	case "sourcehut":
 		_ = os.Setenv("GHORG_SOURCEHUT_TOKEN", token)
 	case "phorge":
@@ -395,6 +401,12 @@ func getOrSetBitBucketToken() {
 	appPassword := os.Getenv("GHORG_BITBUCKET_APP_PASSWORD")
 	if appPassword != "" && IsFilePath(appPassword) {
 		_ = os.Setenv("GHORG_BITBUCKET_APP_PASSWORD", GetTokenFromFile(appPassword))
+	}
+
+	// Check if OAuth token is set from file path
+	oauthToken := os.Getenv("GHORG_BITBUCKET_OAUTH_TOKEN")
+	if oauthToken != "" && IsFilePath(oauthToken) {
+		_ = os.Setenv("GHORG_BITBUCKET_OAUTH_TOKEN", GetTokenFromFile(oauthToken))
 	}
 
 	var token string

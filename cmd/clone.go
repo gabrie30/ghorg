@@ -68,6 +68,50 @@ func syncBoolFlagToEnv(cmd *cobra.Command, flagName, envVar string) {
 	_ = os.Setenv(envVar, strconv.FormatBool(v))
 }
 
+// setTokenFromFlag stores the value of --token in the env var the selected SCM
+// reads its token from. When the value is a path to a file, the content of the
+// file is stored instead.
+func setTokenFromFlag(cmd *cobra.Command) {
+	if cmd.Flags().Changed("token") {
+		token := cmd.Flag("token").Value.String()
+		if configs.IsFilePath(token) {
+			token = configs.GetTokenFromFile(token)
+		}
+		if os.Getenv("GHORG_SCM_TYPE") == "github" {
+			_ = os.Setenv("GHORG_GITHUB_TOKEN", token)
+		} else if os.Getenv("GHORG_SCM_TYPE") == "gitlab" {
+			_ = os.Setenv("GHORG_GITLAB_TOKEN", token)
+		} else if os.Getenv("GHORG_SCM_TYPE") == "bitbucket" {
+			// Auto-detect token type based on configuration:
+			// 1. If GHORG_BITBUCKET_API_EMAIL is set, treat as API token
+			// 2. If --bitbucket-username is provided, treat as app password (legacy)
+			// 3. If GHORG_BITBUCKET_USERNAME is set but no API email, treat as app password (legacy)
+			// 4. Otherwise, treat as API token (new default for Bitbucket Cloud)
+			if os.Getenv("GHORG_BITBUCKET_API_EMAIL") != "" {
+				// API email explicitly set - use API token auth
+				_ = os.Setenv("GHORG_BITBUCKET_API_TOKEN", token)
+			} else if cmd.Flags().Changed("bitbucket-username") {
+				// Username provided via flag - use app password (legacy)
+				_ = os.Setenv("GHORG_BITBUCKET_APP_PASSWORD", token)
+			} else if os.Getenv("GHORG_BITBUCKET_USERNAME") != "" && os.Getenv("GHORG_BITBUCKET_API_TOKEN") == "" {
+				// Username set in config but no API token - assume app password for backward compat
+				_ = os.Setenv("GHORG_BITBUCKET_APP_PASSWORD", token)
+			} else {
+				// Default to API token for new Bitbucket Cloud authentication
+				_ = os.Setenv("GHORG_BITBUCKET_API_TOKEN", token)
+			}
+		} else if os.Getenv("GHORG_SCM_TYPE") == "gitea" {
+			_ = os.Setenv("GHORG_GITEA_TOKEN", token)
+		} else if os.Getenv("GHORG_SCM_TYPE") == "codeberg" {
+			_ = os.Setenv("GHORG_CODEBERG_TOKEN", token)
+		} else if os.Getenv("GHORG_SCM_TYPE") == "sourcehut" {
+			_ = os.Setenv("GHORG_SOURCEHUT_TOKEN", token)
+		} else if os.Getenv("GHORG_SCM_TYPE") == "phorge" {
+			_ = os.Setenv("GHORG_PHORGE_TOKEN", token)
+		}
+	}
+}
+
 var cloneCmd = &cobra.Command{
 	Use:   "clone [org/user]",
 	Short: "Clone user or org repos from GitHub, GitLab, Gitea or Bitbucket",
@@ -342,44 +386,8 @@ func cloneFunc(cmd *cobra.Command, argz []string) {
 
 	configs.GetOrSetToken()
 
-	if cmd.Flags().Changed("token") {
-		token := cmd.Flag("token").Value.String()
-		if configs.IsFilePath(token) {
-			token = configs.GetTokenFromFile(token)
-		}
-		if os.Getenv("GHORG_SCM_TYPE") == "github" {
-			_ = os.Setenv("GHORG_GITHUB_TOKEN", token)
-		} else if os.Getenv("GHORG_SCM_TYPE") == "gitlab" {
-			_ = os.Setenv("GHORG_GITLAB_TOKEN", token)
-		} else if os.Getenv("GHORG_SCM_TYPE") == "bitbucket" {
-			// Auto-detect token type based on configuration:
-			// 1. If GHORG_BITBUCKET_API_EMAIL is set, treat as API token
-			// 2. If --bitbucket-username is provided, treat as app password (legacy)
-			// 3. If GHORG_BITBUCKET_USERNAME is set but no API email, treat as app password (legacy)
-			// 4. Otherwise, treat as API token (new default for Bitbucket Cloud)
-			if os.Getenv("GHORG_BITBUCKET_API_EMAIL") != "" {
-				// API email explicitly set - use API token auth
-				_ = os.Setenv("GHORG_BITBUCKET_API_TOKEN", cmd.Flag("token").Value.String())
-			} else if cmd.Flags().Changed("bitbucket-username") {
-				// Username provided via flag - use app password (legacy)
-				_ = os.Setenv("GHORG_BITBUCKET_APP_PASSWORD", cmd.Flag("token").Value.String())
-			} else if os.Getenv("GHORG_BITBUCKET_USERNAME") != "" && os.Getenv("GHORG_BITBUCKET_API_TOKEN") == "" {
-				// Username set in config but no API token - assume app password for backward compat
-				_ = os.Setenv("GHORG_BITBUCKET_APP_PASSWORD", cmd.Flag("token").Value.String())
-			} else {
-				// Default to API token for new Bitbucket Cloud authentication
-				_ = os.Setenv("GHORG_BITBUCKET_API_TOKEN", cmd.Flag("token").Value.String())
-			}
-		} else if os.Getenv("GHORG_SCM_TYPE") == "gitea" {
-			_ = os.Setenv("GHORG_GITEA_TOKEN", token)
-		} else if os.Getenv("GHORG_SCM_TYPE") == "codeberg" {
-			_ = os.Setenv("GHORG_CODEBERG_TOKEN", token)
-		} else if os.Getenv("GHORG_SCM_TYPE") == "sourcehut" {
-			_ = os.Setenv("GHORG_SOURCEHUT_TOKEN", token)
-		} else if os.Getenv("GHORG_SCM_TYPE") == "phorge" {
-			_ = os.Setenv("GHORG_PHORGE_TOKEN", token)
-		}
-	}
+	setTokenFromFlag(cmd)
+
 	err := configs.VerifyTokenSet()
 	if err != nil {
 		colorlog.PrintError(err)
