@@ -186,6 +186,86 @@ func TestGitlabGetTopLevelGroups_Pagination(t *testing.T) {
 	}
 }
 
+// Above 10,000 records GitLab sends X-Next-Page but neither X-Total nor X-Total-Pages.
+func TestGitlabPaginationWithoutTotalPages(t *testing.T) {
+	t.Setenv("GHORG_CLONE_WIKI", "false")
+	const pages = 3
+	var requested []string
+	failPage, repeatPage := "", ""
+	list := func(item string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			page := r.URL.Query().Get("page")
+			requested = append(requested, page)
+			if page == failPage {
+				http.Error(w, `{"message": "403 Forbidden"}`, http.StatusForbidden)
+				return
+			}
+			if page == repeatPage && len(requested) < 10 {
+				w.Header().Set("X-Next-Page", page)
+			} else if n, _ := strconv.Atoi(page); n < pages {
+				w.Header().Set("X-Next-Page", strconv.Itoa(n+1))
+			}
+			_, _ = fmt.Fprintf(w, item, page)
+		}
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v4/groups", list(`[{"id":%[1]s,"full_path":"path-%[1]s"}]`))
+	mux.HandleFunc("/api/v4/groups/team/projects", list(`[{"id":%[1]s,"path_with_namespace":"path-%[1]s"}]`))
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	client, err := gitlab.NewClient("token", gitlab.WithBaseURL(server.URL))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, fetch := range map[string]func() ([]string, error){
+		"groups": func() ([]string, error) {
+			groups, err := Gitlab{Client: client}.GetTopLevelGroups()
+			var paths []string
+			for _, g := range groups {
+				paths = append(paths, g.FullPath)
+			}
+			return paths, err
+		},
+		"group projects": func() ([]string, error) {
+			repos, err := Gitlab{Client: client}.GetGroupRepos("team")
+			var paths []string
+			for _, r := range repos {
+				paths = append(paths, r.Path)
+			}
+			return paths, err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			requested, failPage, repeatPage = nil, "", ""
+			got, err := fetch()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := []string{"path-1", "path-2", "path-3"}; !slices.Equal(got, want) {
+				t.Errorf("Expected %v, got %v", want, got)
+			}
+			if want := []string{"1", "2", "3"}; !slices.Equal(requested, want) {
+				t.Errorf("Expected requests for pages %v, got %v", want, requested)
+			}
+
+			// --prune would delete the clones missing from a partial list
+			failPage = "3"
+			if got, err := fetch(); err == nil || len(got) != 0 {
+				t.Errorf("Expected an error and no partial list when a page fails, got %v, %v", got, err)
+			}
+
+			requested, failPage, repeatPage = nil, "", "2"
+			if got, err := fetch(); err == nil || len(got) != 0 {
+				t.Errorf("Expected an error when X-Next-Page repeats a page, got %v, %v", got, err)
+			}
+			if want := []string{"1", "2"}; !slices.Equal(requested, want) {
+				t.Errorf("Expected requests for pages %v, got %v", want, requested)
+			}
+		})
+	}
+}
+
 // captureStdout returns everything fn writes to os.Stdout.
 func captureStdout(t *testing.T, fn func()) string {
 	t.Helper()

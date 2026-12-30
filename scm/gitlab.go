@@ -136,6 +136,26 @@ func dedupeReposByCloneURL(repos []Repo) []Repo {
 	return deduped
 }
 
+// followNextPages fetches one page after another, starting at nextPage, until GitLab names no next page. GitLab
+// leaves out the page count above 10,000 records, see https://docs.gitlab.com/api/rest/#pagination-response-headers
+func followNextPages[T any](nextPage int64, fetch func(page int64) ([]T, *gitlab.Response, error)) ([]T, error) {
+	var all []T
+	for nextPage != 0 {
+		items, resp, err := fetch(nextPage)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, items...)
+
+		// Guard against a malformed response that would loop forever
+		if resp.NextPage != 0 && resp.NextPage <= nextPage {
+			return nil, fmt.Errorf("gitlab returned an invalid next page after page %d", nextPage)
+		}
+		nextPage = resp.NextPage
+	}
+	return all, nil
+}
+
 // GetTopLevelGroups returns all top level groups, fetching pages in parallel
 func (c Gitlab) GetTopLevelGroups() ([]*gitlab.Group, error) {
 	opt := &gitlab.ListGroupsOptions{
@@ -153,9 +173,16 @@ func (c Gitlab) GetTopLevelGroups() ([]*gitlab.Group, error) {
 		return nil, err
 	}
 
-	// If only one page, return immediately
+	// If only one page, or no page count, there is nothing to fetch in parallel
 	if resp.TotalPages <= 1 {
-		return groups, nil
+		rest, err := followNextPages(resp.NextPage, func(page int64) ([]*gitlab.Group, *gitlab.Response, error) {
+			opt.Page = page
+			return c.Groups.ListGroups(opt)
+		})
+		if err != nil {
+			return nil, err
+		}
+		return append(groups, rest...), nil
 	}
 
 	// Multiple pages - fetch remaining pages in parallel
@@ -361,9 +388,16 @@ func (c Gitlab) GetGroupRepos(targetGroup string) ([]Repo, error) {
 		return []Repo{}, err
 	}
 
-	// If only one page, return immediately
+	// If only one page, or no page count, there is nothing to fetch in parallel
 	if resp.TotalPages <= 1 {
-		return c.filter(targetGroup, ps), nil
+		rest, err := followNextPages(resp.NextPage, func(page int64) ([]*gitlab.Project, *gitlab.Response, error) {
+			opt.Page = page
+			return c.Groups.ListGroupProjects(targetGroup, opt)
+		})
+		if err != nil {
+			return nil, err
+		}
+		return c.filter(targetGroup, append(ps, rest...)), nil
 	}
 
 	// Multiple pages - fetch remaining pages in parallel
