@@ -42,6 +42,8 @@ func NewGit() GitClient {
 	return GitClient{}
 }
 
+// printDebugCmd runs cmd and prints its output. An exec.Cmd runs only once, so return the result instead of running
+// cmd again, and use runGitOutput when the output is needed.
 func printDebugCmd(cmd *exec.Cmd, repo scm.Repo) error {
 	fmt.Println("------------- GIT DEBUG -------------")
 	fmt.Printf("GHORG_OUTPUT_DIR=%v\n", os.Getenv("GHORG_OUTPUT_DIR"))
@@ -189,21 +191,7 @@ func (g GitClient) CheckoutBranch(repo scm.Repo, branch string) error {
 }
 
 func (g GitClient) GetCurrentBranch(repo scm.Repo) (string, error) {
-	cmd := exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD")
-	cmd.Dir = repo.HostPath
-
-	if os.Getenv("GHORG_DEBUG") != "" {
-		if err := printDebugCmd(cmd, repo); err != nil {
-			return "", err
-		}
-	}
-
-	output, err := cmd.Output()
-	if err != nil {
-		return "", err
-	}
-
-	return strings.TrimSpace(string(output)), nil
+	return runGitOutput(repo, "rev-parse", "--abbrev-ref", "HEAD")
 }
 
 func (g GitClient) Clean(repo scm.Repo) error {
@@ -276,22 +264,7 @@ func (g GitClient) FetchAll(repo scm.Repo) error {
 }
 
 func (g GitClient) Branch(repo scm.Repo) (string, error) {
-	args := []string{"branch"}
-
-	cmd := exec.Command("git", args...)
-	cmd.Dir = repo.HostPath
-	if os.Getenv("GHORG_DEBUG") != "" {
-		if err := printDebugCmd(cmd, repo); err != nil {
-			return "", err
-		}
-	}
-
-	output, err := cmd.Output()
-	if err != nil {
-		return "", err
-	}
-
-	return strings.TrimSpace(string(output)), nil
+	return runGitOutput(repo, "branch")
 }
 
 // RevListCompare returns the list of commits in the local branch that are not in the remote branch.
@@ -334,42 +307,16 @@ func (g GitClient) FetchCloneBranch(repo scm.Repo) error {
 }
 
 func (g GitClient) ShortStatus(repo scm.Repo) (string, error) {
-	args := []string{"status", "--short"}
-
-	cmd := exec.Command("git", args...)
-	cmd.Dir = repo.HostPath
-	if os.Getenv("GHORG_DEBUG") != "" {
-		if err := printDebugCmd(cmd, repo); err != nil {
-			return "", err
-		}
-	}
-
-	output, err := cmd.Output()
-	if err != nil {
-		return "", err
-	}
-
-	return strings.TrimSpace(string(output)), nil
+	return runGitOutput(repo, "status", "--short")
 }
 
 func (g GitClient) RepoCommitCount(repo scm.Repo) (int, error) {
-	args := []string{"rev-list", "--count", repo.CloneBranch, "--"}
-	cmd := exec.Command("git", args...)
-	cmd.Dir = repo.HostPath
-
-	if os.Getenv("GHORG_DEBUG") != "" {
-		err := printDebugCmd(cmd, repo)
-		if err != nil {
-			return 0, err
-		}
-	}
-
-	output, err := cmd.Output()
+	output, err := runGitOutput(repo, "rev-list", "--count", repo.CloneBranch, "--")
 	if err != nil {
 		return 0, err
 	}
 
-	count, err := strconv.Atoi(strings.TrimSpace(string(output)))
+	count, err := strconv.Atoi(output)
 	if err != nil {
 		return 0, err
 	}
@@ -383,10 +330,7 @@ func (g GitClient) LfsFetchAll(repo scm.Repo) error {
 	cmd.Dir = repo.HostPath
 
 	if os.Getenv("GHORG_DEBUG") != "" {
-		err := printDebugCmd(cmd, repo)
-		if err != nil {
-			return err
-		}
+		return printDebugCmd(cmd, repo)
 	}
 
 	return cmd.Run()

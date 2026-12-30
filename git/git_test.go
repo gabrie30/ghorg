@@ -103,3 +103,38 @@ func TestHasStash(t *testing.T) {
 		t.Error("HasStash() = false after stashing changes, want true")
 	}
 }
+
+// GHORG_DEBUG only adds output, so every command has to return the same as without it.
+func TestDebugDoesNotChangeResults(t *testing.T) {
+	_, work := newClonePair(t)
+	if err := os.WriteFile(filepath.Join(work, "wip.txt"), []byte("wip\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Stands in for git-lfs where it is not installed
+	mustGit(t, work, "config", "alias.lfs", "!true")
+
+	g := NewGit()
+	repo := scm.Repo{HostPath: work, CloneBranch: "main"}
+
+	for _, debug := range []string{"", "true"} {
+		t.Run("GHORG_DEBUG="+debug, func(t *testing.T) {
+			t.Setenv("GHORG_DEBUG", debug)
+
+			if got, err := g.ShortStatus(repo); err != nil || got != "?? wip.txt" {
+				t.Errorf("ShortStatus() = (%q, %v), want (\"?? wip.txt\", nil)", got, err)
+			}
+			if got, err := g.GetCurrentBranch(repo); err != nil || got != "main" {
+				t.Errorf("GetCurrentBranch() = (%q, %v), want (\"main\", nil)", got, err)
+			}
+			if got, err := g.Branch(repo); err != nil || got != "* main" {
+				t.Errorf("Branch() = (%q, %v), want (\"* main\", nil)", got, err)
+			}
+			if got, err := g.RepoCommitCount(repo); err != nil || got != 1 {
+				t.Errorf("RepoCommitCount() = (%d, %v), want (1, nil)", got, err)
+			}
+			if err := g.LfsFetchAll(repo); err != nil {
+				t.Errorf("LfsFetchAll() = %v, want nil", err)
+			}
+		})
+	}
+}
