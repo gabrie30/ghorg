@@ -285,6 +285,14 @@ func (rp *RepositoryProcessor) hasLocalWork(repo *scm.Repo) (bool, string, error
 func (rp *RepositoryProcessor) handleExistingRepository(repo *scm.Repo, action *string) bool {
 	*action = "pulling"
 
+	// The gist API does not report the default branch. Keep the master
+	// fallback if the clone has no usable origin/HEAD.
+	if repo.IsGitHubGist && os.Getenv("GHORG_BRANCH") == "" {
+		if branch, err := rp.git.DefaultBranch(*repo); err == nil {
+			repo.CloneBranch = branch
+		}
+	}
+
 	// Track original branch for restoration when protect-local is enabled
 	var originalBranch string
 	var shouldRestoreBranch bool

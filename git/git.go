@@ -23,6 +23,7 @@ type Gitter interface {
 	Checkout(scm.Repo) error
 	CheckoutBranch(scm.Repo, string) error
 	GetCurrentBranch(scm.Repo) (string, error)
+	DefaultBranch(scm.Repo) (string, error)
 	RevListCompare(scm.Repo, string, string) (string, error)
 	ShortStatus(scm.Repo) (string, error)
 	HasLocalOnlyCommits(scm.Repo) (bool, error)

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/gabrie30/ghorg/git"
 	"github.com/gabrie30/ghorg/scm"
 )
 
@@ -121,6 +122,52 @@ func (g *ExtendedMockGitClient) Clean(repo scm.Repo) error {
 func (g *ExtendedMockGitClient) Reset(repo scm.Repo) error {
 	g.resetCalled = true
 	return g.MockGitClient.Reset(repo)
+}
+
+func TestRepositoryProcessor_ExistingGist(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+
+	for _, tc := range []struct {
+		name, branch, want string
+	}{
+		{"default branch", "", "main"},
+		{"explicit branch", "master", "master"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("GHORG_BRANCH", tc.branch)
+			f := newPullFixture(t)
+			f.pushUpstream(tc.want, "update.txt")
+			repo := scm.Repo{
+				HostPath: f.work, URL: f.origin, CloneURL: f.origin,
+				IsGitHubGist: true, CloneBranch: "master",
+			}
+			processor := NewRepositoryProcessor(git.NewGit())
+			var action string
+			if !processor.handleExistingRepository(&repo, &action) {
+				t.Fatalf("gist update failed: %v", processor.stats.CloneErrors)
+			}
+			if got := mustGit(t, f.work, "branch", "--show-current"); got != tc.want {
+				t.Fatalf("got branch %q, want %q", got, tc.want)
+			}
+			if got := readTestFile(t, filepath.Join(f.work, "update.txt")); got != "update.txt\n" {
+				t.Fatalf("unexpected gist contents: %q", got)
+			}
+		})
+	}
+}
+
+func TestRepositoryProcessor_ProtectLocal_GistDefaultBranch(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+	t.Setenv("GHORG_PROTECT_LOCAL", "true")
+	mockGit := NewExtendedMockGit()
+	mockGit.currentBranch = "feature"
+	mockGit.unpushedRef = "refs/heads/main"
+	processor := NewRepositoryProcessor(mockGit)
+	repo := scm.Repo{IsGitHubGist: true, CloneBranch: "master"}
+	var action string
+	if processor.handleExistingRepository(&repo, &action) || processor.stats.ProtectedCount != 1 {
+		t.Fatal("expected local commits on the gist default branch to prevent the pull")
+	}
 }
 
 func TestRepositoryProcessor_NewRepositoryProcessor(t *testing.T) {
