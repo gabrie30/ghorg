@@ -74,7 +74,7 @@ $HOME/ghorg
     ghorg clone <github_username> --clone-type=user
     ```
 
-    By default only repos the user **owns** are cloned. Use `--github-user-option` to widen the net to `all` or `member` (repos they contribute to)
+    By default only repos the user **owns** are cloned. Use `--github-user-option` to widen the net to `all`, `member` (repos they contribute to), or `stars` (repositories the user has starred)
 
     ```
     ghorg clone <github_username> --clone-type=user --github-user-option=all

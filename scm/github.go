@@ -75,6 +75,10 @@ func (c Github) GetUserRepos(targetUser string) ([]Repo, error) {
 
 	opt := &github.ListOptions{PerPage: c.perPage, Page: 1}
 
+	if os.Getenv("GHORG_GITHUB_USER_OPTION") == "stars" {
+		return c.getStarredRepos(targetUser, opt)
+	}
+
 	// Fetch first page to discover total number of pages
 	var repos []*github.Repository
 	var resp *github.Response
@@ -116,6 +120,49 @@ func (c Github) GetUserRepos(targetUser string) ([]Repo, error) {
 
 	// Multiple pages - fetch remaining pages in parallel
 	return c.fetchUserReposParallel(targetUser, repos, resp.LastPage)
+}
+
+// getStarredRepos lists repositories the user has starred. The authenticated
+// user uses /user/starred; any other user uses /users/{username}/starred.
+func (c Github) getStarredRepos(targetUser string, opt *github.ListOptions) ([]Repo, error) {
+	user := targetUser
+	if targetUser == tokenUsername {
+		user = ""
+	}
+
+	starred, resp, err := c.Activity.ListStarred(context.Background(), user, &github.ActivityListStarredOptions{
+		ListOptions: *opt,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	repos := repositoriesFromStarred(starred)
+	if resp.LastPage == 0 || resp.LastPage == 1 {
+		return c.filter(repos), nil
+	}
+
+	for page := 2; page <= resp.LastPage; page++ {
+		next, _, err := c.Activity.ListStarred(context.Background(), user, &github.ActivityListStarredOptions{
+			ListOptions: github.ListOptions{PerPage: c.perPage, Page: page},
+		})
+		if err != nil {
+			return nil, err
+		}
+		repos = append(repos, repositoriesFromStarred(next)...)
+	}
+
+	return c.filter(repos), nil
+}
+
+func repositoriesFromStarred(starred []*github.StarredRepository) []*github.Repository {
+	repos := make([]*github.Repository, 0, len(starred))
+	for _, item := range starred {
+		if item != nil && item.Repository != nil {
+			repos = append(repos, item.Repository)
+		}
+	}
+	return repos
 }
 
 // NewClient create new github scm client
