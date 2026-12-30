@@ -220,6 +220,41 @@ func TestRunTokenCmd(t *testing.T) {
 	})
 }
 
+func TestGetOrSetTokenReadsBitbucketTokenFile(t *testing.T) {
+	const fileToken = "token-from-file"
+	const literalToken = "literal-token"
+
+	tokenEnvs := []string{
+		"GHORG_BITBUCKET_API_TOKEN",
+		"GHORG_BITBUCKET_APP_PASSWORD",
+		"GHORG_BITBUCKET_OAUTH_TOKEN",
+	}
+
+	tokenFile := filepath.Join(t.TempDir(), "token.txt")
+	if err := os.WriteFile(tokenFile, []byte(fileToken+"\n"), 0o600); err != nil {
+		t.Fatalf("Failed to write the token file: %v", err)
+	}
+
+	for _, env := range tokenEnvs {
+		for value, want := range map[string]string{tokenFile: fileToken, literalToken: literalToken} {
+			t.Run(env+"_"+want, func(t *testing.T) {
+				t.Setenv("GHORG_SCM_TYPE", "bitbucket")
+				t.Setenv("GHORG_TOKEN_CMD", "")
+				for _, e := range tokenEnvs {
+					t.Setenv(e, "")
+				}
+				t.Setenv(env, value)
+
+				GetOrSetToken()
+
+				if got := os.Getenv(env); got != want {
+					t.Errorf("%s = %q, expected %q", env, got, want)
+				}
+			})
+		}
+	}
+}
+
 func TestGetTokenFromFileNonExistent(t *testing.T) {
 	// This test verifies that the function handles non-existent files properly
 	// Note: The current implementation calls log.Fatal, so we can't easily test this

@@ -447,7 +447,7 @@ GHORG_INSECURE_CODEBERG_CLIENT: false
 
 # Your Bitbucket API token (new authentication method)
 # When using API tokens, ghorg uses x-bitbucket-api-token-auth as the git username
-# flag (--token, -t) eg: --token=your_api_token
+# flag (--token, -t) eg: --token=your_api_token or --token=~/path/to/file/containing/token
 GHORG_BITBUCKET_API_TOKEN:
 
 # Your Atlassian account email (required when using GHORG_BITBUCKET_API_TOKEN)
@@ -461,7 +461,7 @@ GHORG_BITBUCKET_API_EMAIL:
 
 # Add your Bitbucket app password (legacy authentication method)
 # https://confluence.atlassian.com/bitbucket/app-passwords-828781300.html
-# flag (--token, -t) eg: --token=bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2
+# flag (--token, -t) eg: --token=bGVhdmUgYSBjb21tZW50IG9uIGlzc3VlIDY2 or --token=~/path/to/file/containing/token
 GHORG_BITBUCKET_APP_PASSWORD:
 
 # Your Bitbucket username (used with GHORG_BITBUCKET_APP_PASSWORD)
