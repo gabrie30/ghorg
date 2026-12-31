@@ -1,6 +1,9 @@
 package cmd
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"reflect"
 	"strings"
@@ -307,6 +310,55 @@ func TestRepositoryFilter_FilterByExcludeMatchPrefix(t *testing.T) {
 			result := filter.FilterByExcludeMatchPrefix(tc.repos)
 			if !reflect.DeepEqual(result, tc.expectedRepos) {
 				t.Errorf("Expected %v, got %v", tc.expectedRepos, result)
+			}
+		})
+	}
+}
+
+func TestRepositoryFilter_GitHubWikis(t *testing.T) {
+	t.Cleanup(UnsetEnv("GHORG_"))
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("GHORG_CLONE_WIKI", "true")
+	t.Setenv("GHORG_CLONE_PROTOCOL", "ssh")
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v3/user", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `{"login":"test"}`)
+	})
+	mux.HandleFunc("/api/v3/orgs/demo/repos", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = fmt.Fprint(w, `[
+			{"name":"api-core","has_wiki":true,"ssh_url":"git@example.com:demo/api-core.git"},
+			{"name":"web-ui","has_wiki":true,"ssh_url":"git@example.com:demo/web-ui.git"}
+		]`)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	t.Setenv("GHORG_SCM_BASE_URL", server.URL)
+
+	client, err := scm.GetClient("github")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repos, err := client.GetOrgRepos("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct{ env, value, want string }{
+		{"GHORG_MATCH_PREFIX", "api-", "api-core"},
+		{"GHORG_EXCLUDE_MATCH_PREFIX", "api-", "web-ui"},
+		{"GHORG_MATCH_REGEX", "^api-core$", "api-core"},
+		{"GHORG_EXCLUDE_MATCH_REGEX", "^api-core$", "web-ui"},
+	} {
+		t.Run(tc.env, func(t *testing.T) {
+			t.Setenv(tc.env, tc.value)
+			var got []string
+			for _, repo := range NewRepositoryFilter().ApplyAllFilters(repos) {
+				got = append(got, repo.Path)
+			}
+			want := []string{tc.want, tc.want + ".wiki"}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("got %v, want %v", got, want)
 			}
 		})
 	}
