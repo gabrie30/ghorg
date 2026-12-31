@@ -89,7 +89,8 @@ case "$answer" in
 esac
 
 if [ "$create_draft" = true ]; then
-    gh release create "$version" --draft --title "$version" --target "$commit" --notes-file "$notes_file"
+    gh release create "$version" --draft --title "$version" --target "$commit" --notes-file "$notes_file" ||
+        fail "could not create the draft release. gh's github.com token needs Contents: Read and write on this repo (fine-grained token) or the repo scope (classic token). Nothing was tagged, so run make release again after fixing it"
 fi
 
 git tag "$version"
