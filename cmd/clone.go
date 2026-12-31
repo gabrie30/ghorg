@@ -1443,8 +1443,10 @@ func interactiveYesNoPrompt(prompt string) bool {
 	reader := bufio.NewReader(os.Stdin)
 	fmt.Print(strings.TrimSpace(prompt) + " (y/N) ")
 	s, err := reader.ReadString('\n')
-	if err != nil {
-		panic(err)
+	if err != nil && strings.TrimSpace(s) == "" {
+		// Closed stdin (e.g. redirected from /dev/null) cannot answer;
+		// fall back to the default "no" instead of panicking.
+		return false
 	}
 
 	s = strings.TrimSpace(s)
