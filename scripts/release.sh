@@ -1,13 +1,13 @@
 #!/bin/bash
 
-# Releases the version in cmd/version.go. Run it with make release once the release changes
-# are on master and CHANGELOG.md has a dated entry for the new version.
+# Releases the version in cmd/version.go. Run it with make release once the release changes are on master.
 #
-# It saves that CHANGELOG.md entry as a draft GitHub release titled with the tag, then creates
-# and pushes the tag, which starts the goreleaser workflow. The workflow uploads the binaries to
-# the draft and publishes it last, because immutable releases cannot be changed once published.
-# To write different notes, save a draft titled with the tag (for example v1.2.3) before running
-# it, and that draft is used instead.
+# CHANGELOG.md's newest entry must be for that version, so the tag, cmd/version.go, and CHANGELOG.md
+# always agree. If the entry is still marked unreleased, the script dates it today, commits that, and
+# pushes it to master. It then saves the entry as a draft GitHub release titled with the tag, and creates
+# and pushes the tag, which starts the goreleaser workflow. The workflow uploads the binaries to the draft
+# and publishes it last, because immutable releases cannot be changed once published. To write different
+# notes, save a draft titled with the tag (for example v1.2.3) before running it, and that draft is used.
 
 set -euo pipefail
 
@@ -40,10 +40,16 @@ if git rev-parse -q --verify "refs/tags/$version" >/dev/null ||
     fail "tag $version already exists. Bump ghorgVersion in cmd/version.go first"
 fi
 
-heading_line=$(awk -v h="$changelog_heading" 'index($0, h) == 1 { print; exit }' CHANGELOG.md)
-[ -n "$heading_line" ] || fail "CHANGELOG.md has no entry for ${version#v}"
-case "$heading_line" in
-    *unreleased*) fail "CHANGELOG.md still marks ${version#v} as unreleased. Set the release date first" ;;
+# The newest CHANGELOG.md entry must be the version being released.
+latest_heading=$(grep -m1 -E '^## \[' CHANGELOG.md || true)
+[ -n "$latest_heading" ] || fail "CHANGELOG.md has no version entries"
+latest_version=$(sed -E 's/^## \[([^]]*)\].*/\1/' <<<"$latest_heading")
+[ "$latest_version" = "${version#v}" ] ||
+    fail "CHANGELOG.md's newest entry is $latest_version, but cmd/version.go is $version. Make them match first"
+
+release_date=""
+case "$latest_heading" in
+    *[Uu]nreleased*) release_date=$(date +%-m/%-d/%y) ;;
 esac
 
 repo_url=$(gh api "repos/{owner}/{repo}" --jq .html_url)
@@ -57,8 +63,9 @@ case "$drafts" in
     *) fail "found $drafts draft releases titled $version. Delete the extras so GoReleaser uses the right one" ;;
 esac
 
-notes_file=$(mktemp)
-trap 'rm -f "$notes_file"' EXIT
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT
+notes_file="$work_dir/notes.md"
 
 echo "Releasing $version from $BRANCH at $(git log -1 --format='%h %s')"
 if [ "$create_draft" = true ]; then
@@ -75,25 +82,46 @@ if [ "$create_draft" = true ]; then
     echo "Release notes from CHANGELOG.md:"
     echo
     sed 's/^/    /' "$notes_file"
-    echo
-    prompt="Create the $version draft release with these notes and push tag $version? [y/N] "
 else
-    echo "Using the existing draft release titled $version for the release notes."
-    prompt="Push tag $version? [y/N] "
+    echo "The existing draft release titled $version has the release notes."
 fi
 
-read -r -p "$prompt" answer
+echo
+echo "This will:"
+if [ -n "$release_date" ]; then
+    echo "  - Date the CHANGELOG.md entry $release_date, commit it, and push it to $BRANCH"
+fi
+if [ "$create_draft" = true ]; then
+    echo "  - Create the $version draft release with these notes"
+fi
+echo "  - Create and push tag $version"
+read -r -p "Continue? [y/N] " answer
 case "$answer" in
     y | Y | yes) ;;
     *) fail "aborted" ;;
 esac
+
+if [ -n "$release_date" ]; then
+    awk -v h="$changelog_heading" -v d="$release_date" '
+        !done && index($0, h) == 1 { sub(/ - [Uu]nreleased[[:space:]]*$/, " - " d); done = 1 }
+        { print }
+    ' CHANGELOG.md >"$work_dir/CHANGELOG.md"
+    cat "$work_dir/CHANGELOG.md" >CHANGELOG.md
+    grep -qxF "$changelog_heading - $release_date" CHANGELOG.md ||
+        fail "could not date the entry. Expected its heading to end in ' - unreleased'. Date it by hand, push that, then run make release again"
+    git commit --quiet -m "Release $version" -- CHANGELOG.md ||
+        fail "could not commit the dated CHANGELOG.md. Commit and push it yourself, then run make release again"
+    git push "$REMOTE" "HEAD:$BRANCH" ||
+        fail "could not push the dated CHANGELOG.md to $REMOTE/$BRANCH. It is committed locally, so push it yourself, then run make release again"
+    commit=$(git rev-parse HEAD)
+fi
 
 if [ "$create_draft" = true ]; then
     gh release create "$version" --draft --title "$version" --target "$commit" --notes-file "$notes_file" ||
         fail "could not create the draft release. gh's github.com token needs Contents: Read and write on this repo (fine-grained token) or the repo scope (classic token). Nothing was tagged, so run make release again after fixing it"
 fi
 
-git tag "$version"
+git tag "$version" "$commit"
 if ! git push "$REMOTE" "refs/tags/$version"; then
     git tag -d "$version" >/dev/null
     fail "could not push $version, so the local tag was removed. Run make release again to retry with the same draft"
