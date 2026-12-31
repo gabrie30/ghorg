@@ -226,6 +226,8 @@ func (c Gitea) filter(rps []*gitea.Repository) (repoData []Repo, err error) {
 
 		if rp.HasWiki && os.Getenv("GHORG_CLONE_WIKI") == "true" {
 			wiki := Repo{}
+			// The repo's name lets name filters keep or drop the wiki with it
+			wiki.Name = r.Name
 			wiki.IsWiki = true
 			wiki.IsArchived = r.IsArchived
 			wiki.CloneURL = wikiURL(r.CloneURL)

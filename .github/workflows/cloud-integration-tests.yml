@@ -24,7 +24,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        # os: [macos-latest, ubuntu-latest]
+        # Mac Machines are rarely available and job will fail. Temporarily disabling.
+        os: [ubuntu-latest]
     steps:
       - name: Set up Go 1.27.3
         uses: actions/setup-go@v7

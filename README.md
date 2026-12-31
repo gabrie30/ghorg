@@ -308,6 +308,7 @@ Ghorg provides several optional ways to narrow down which repositories get clone
 
 - **Match by regex**: use `--match-regex` to include, or `--exclude-match-regex` to exclude, repos whose names match a regex.
 - **Match by prefix**: use `--match-prefix` to include, or `--exclude-match-prefix` to exclude, repos whose names start with one or more prefixes.
+- With `--clone-wiki` or `--clone-snippets`, a repo's wiki and GitLab snippets are matched by the repo's name, so they are kept or dropped with the repo. GitLab root level snippets have no repo and are matched by their title in lowercase with hyphens for spaces, e.g. `my-snippet`.
 - **Skip archived repos**: use `--skip-archived` (not supported on Bitbucket).
 - **Skip forked repos**: use `--skip-forks`.
 - **Filter by topic**: use `--topics` (or `GHORG_TOPICS`) to clone only repos tagged with a matching [topic](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics). GitHub, GitLab, and Gitea only.
@@ -360,6 +361,7 @@ Each repo object has `id`, `name`, `host_path`, `path`, `url`, `clone_url`, `clo
 Set `--include-scm-data` (or `GHORG_INCLUDE_SCM_DATA=true`) with `--repo-filter-hook` to add a `scm_data` field to each repo object. It holds the provider's API object for that repo, so your hook can filter on size, visibility, last push date, license, or any other field. It is off by default because it adds about 5 KB per GitHub repo.
 
 - `scm_data` is passed through as is, so field names and units differ between providers. For example, `size` is in KiB on GitHub and Gitea. See the fields GitHub returns for [organization repos](https://docs.github.com/en/rest/repos/repos#list-organization-repositories) and [user repos](https://docs.github.com/en/rest/repos/repos#list-repositories-for-a-user), and GitLab returns for [group projects](https://docs.gitlab.com/api/groups/#list-projects) and [user projects](https://docs.gitlab.com/api/projects/#list-all-personal-projects-for-a-user).
+- Wikis and GitLab snippets made on a repo have the repo's `name`, so a hook that filters on `name` keeps or skips them with the repo. Check `is_wiki` and `is_gitlab_snippet` before changing `clone_branch` by name, since a wiki or snippet does not have the repo's branches. A snippet's own title is in `gitlab_snippet_info.title`.
 - Wikis carry their parent repo's `scm_data`, so a hook can skip a repo and its wiki together. GitHub gists and GitLab snippets carry their own.
 - GitLab's `runners_token` is blanked.
 - Sourcehut only includes the fields ghorg queries: `id`, `name`, `visibility`, `owner`, and `HEAD`.
