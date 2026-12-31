@@ -14,6 +14,7 @@ import (
 type ExtendedMockGitClient struct {
 	MockGitClient
 	shouldFailClone             bool
+	failCloneNames              map[string]bool
 	shouldFailCheckout          bool
 	shouldFailSetOrigin         bool
 	shouldFailPull              bool
@@ -42,7 +43,7 @@ func NewExtendedMockGit() *ExtendedMockGitClient {
 }
 
 func (g *ExtendedMockGitClient) Clone(repo scm.Repo) error {
-	if g.shouldFailClone {
+	if g.shouldFailClone || g.failCloneNames[repo.Name] {
 		return errors.New("mock clone error")
 	}
 	return g.MockGitClient.Clone(repo)
@@ -142,8 +143,7 @@ func TestRepositoryProcessor_ExistingGist(t *testing.T) {
 				IsGitHubGist: true, CloneBranch: "master",
 			}
 			processor := NewRepositoryProcessor(git.NewGit())
-			var action string
-			if !processor.handleExistingRepository(&repo, &action) {
+			if !processor.handleExistingRepository(&repo, &RepoResult{}) {
 				t.Fatalf("gist update failed: %v", processor.stats.CloneErrors)
 			}
 			if got := mustGit(t, f.work, "branch", "--show-current"); got != tc.want {
@@ -164,8 +164,7 @@ func TestRepositoryProcessor_ProtectLocal_GistDefaultBranch(t *testing.T) {
 	mockGit.unpushedRef = "refs/heads/main"
 	processor := NewRepositoryProcessor(mockGit)
 	repo := scm.Repo{IsGitHubGist: true, CloneBranch: "master"}
-	var action string
-	if processor.handleExistingRepository(&repo, &action) || processor.stats.ProtectedCount != 1 {
+	if processor.handleExistingRepository(&repo, &RepoResult{}) || processor.stats.ProtectedCount != 1 {
 		t.Fatal("expected local commits on the gist default branch to prevent the pull")
 	}
 }
@@ -855,8 +854,8 @@ func TestRepositoryProcessor_GetStats(t *testing.T) {
 	processor := NewRepositoryProcessor(mockGit)
 
 	// Add some stats manually
-	processor.addError("test error")
-	processor.addInfo("test info")
+	processor.addError(nil, "test error")
+	processor.addInfo(nil, "test info")
 
 	stats := processor.GetStats()
 
@@ -897,8 +896,8 @@ func TestRepositoryProcessor_ThreadSafety(t *testing.T) {
 
 	for i := 0; i < numGoroutines; i++ {
 		go func(index int) {
-			processor.addError("error " + string(rune(index)))
-			processor.addInfo("info " + string(rune(index)))
+			processor.addError(nil, "error "+string(rune(index)))
+			processor.addInfo(nil, "info "+string(rune(index)))
 			done <- true
 		}(i)
 	}
@@ -1540,8 +1539,7 @@ func TestRepositoryProcessor_ProtectLocal_RestoresBranchAfterFailure(t *testing.
 				HostPath:    t.TempDir(),
 			}
 
-			var action string
-			if processor.handleExistingRepository(&repo, &action) {
+			if processor.handleExistingRepository(&repo, &RepoResult{}) {
 				t.Error("Expected handleExistingRepository to report a failure")
 			}
 

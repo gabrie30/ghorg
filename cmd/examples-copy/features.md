@@ -62,6 +62,8 @@ Easily overlooked flags that work across all SCM providers. Commands below omit 
 
 1. `--quiet` reduces output to critical messages; `--exit-code-on-clone-issues` and `--exit-code-on-clone-infos` let pipelines fail on clone problems
 
+1. `--report-file=/tmp/ghorg-report.json` writes a JSON report of the clone listing each repo with its path, the action taken, and whether it succeeded, was skipped, or failed, so a pipeline can tell which repos failed. See [clone reports](https://github.com/gabrie30/ghorg#clone-reports)
+
 1. `--stats-enabled` appends a row to `_ghorg_stats.csv` with per clone metrics (new commits, size, duration), useful for tracking an org over time. See [tracking clone data](https://github.com/gabrie30/ghorg#tracking-clone-data-over-time)
 
 1. If you run the same long clone commands repeatedly, store them in a [reclone config](https://github.com/gabrie30/ghorg#reclone-command) and run them all with `ghorg reclone`

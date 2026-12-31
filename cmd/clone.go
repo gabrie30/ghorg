@@ -331,6 +331,10 @@ func cloneFunc(cmd *cobra.Command, argz []string) {
 		_ = os.Setenv("GHORG_GIT_FILTER", filter)
 	}
 
+	if cmd.Flags().Changed("report-file") {
+		_ = os.Setenv("GHORG_REPORT_FILE", cmd.Flag("report-file").Value.String())
+	}
+
 	syncBoolFlagToEnv(cmd, "preserve-scm-hostname", "GHORG_PRESERVE_SCM_HOSTNAME")
 	syncBoolFlagToEnv(cmd, "skip-archived", "GHORG_SKIP_ARCHIVED")
 	syncBoolFlagToEnv(cmd, "output-dir-archived", "GHORG_OUTPUT_DIR_ARCHIVED")
@@ -366,6 +370,11 @@ func cloneFunc(cmd *cobra.Command, argz []string) {
 	syncBoolFlagToEnv(cmd, "protect-local", "GHORG_PROTECT_LOCAL")
 	syncBoolFlagToEnv(cmd, "pprof", "GHORG_PPROF")
 	syncBoolFlagToEnv(cmd, "trace", "GHORG_TRACE")
+
+	// Before anything that can stop the run, so a failed run does not leave the previous report behind
+	if err := prepareCloneReport(); err != nil {
+		colorlog.PrintErrorAndExit(fmt.Sprintf("Could not remove the previous GHORG_REPORT_FILE: %v", err))
+	}
 
 	startProfiling()
 	defer stopProfiling()
@@ -965,6 +974,8 @@ func CloneAllRepos(git git.Gitter, cloneTargets []scm.Repo) {
 	stats := processor.GetStats()
 	untouchedReposToPrune := processor.GetUntouchedRepos()
 	var untouchedPrunes int
+	// The local clones deleted by --prune-untouched and --prune, for the GHORG_REPORT_FILE
+	var pruneResults []RepoResult
 
 	if os.Getenv("GHORG_PRUNE_UNTOUCHED") == "true" && len(untouchedReposToPrune) > 0 {
 		if os.Getenv("GHORG_PRUNE_UNTOUCHED_NO_CONFIRM") != "true" {
@@ -977,6 +988,7 @@ func CloneAllRepos(git git.Gitter, cloneTargets []scm.Repo) {
 
 		for _, repoPath := range untouchedReposToPrune {
 			err := os.RemoveAll(repoPath)
+			pruneResults = append(pruneResults, prunedRepoResult(repoPath, err))
 			if err != nil {
 				colorlog.PrintError(fmt.Sprintf("Failed to prune repository at %s: %v", repoPath, err))
 			} else {
@@ -1017,7 +1029,11 @@ func CloneAllRepos(git git.Gitter, cloneTargets []scm.Repo) {
 		for _, repo := range resolveHostPaths(remoteTargets) {
 			keep = append(keep, repo.HostPath)
 		}
-		pruneCount = pruneRepos(git, keep)
+		pruned := pruneRepos(git, keep)
+		pruneCount = len(pruned)
+		for _, repoPath := range pruned {
+			pruneResults = append(pruneResults, prunedRepoResult(repoPath, nil))
+		}
 	}
 
 	if os.Getenv("GHORG_QUIET") != "true" {
@@ -1025,6 +1041,15 @@ func CloneAllRepos(git git.Gitter, cloneTargets []scm.Repo) {
 			printFinishedWithDirSize()
 		} else {
 			colorlog.PrintSuccess(fmt.Sprintf("\nFinished! %s", outputDirAbsolutePath))
+		}
+	}
+
+	if reportPath := os.Getenv("GHORG_REPORT_FILE"); reportPath != "" {
+		report := newCloneReport(append(processor.GetResults(), pruneResults...), commandStartTime, time.Now())
+		if err := writeCloneReport(reportPath, report); err != nil {
+			// A pipeline that reads the report needs to know it is missing, so this fails the run like a clone issue
+			colorlog.PrintError(fmt.Sprintf("Could not write GHORG_REPORT_FILE %s: %v", reportPath, err))
+			cloneErrorsCount++
 		}
 	}
 
@@ -1335,8 +1360,9 @@ func protectedFromPrune(processor *RepositoryProcessor, clonePath string) string
 	return ""
 }
 
-func pruneRepos(gitter git.Gitter, hostPaths []string) int {
-	count := 0
+// pruneRepos deletes the local clones that are not in hostPaths and returns the absolute paths it deleted
+func pruneRepos(gitter git.Gitter, hostPaths []string) []string {
+	var pruned []string
 	colorlog.PrintInfo("\nScanning for local clones that have been removed on remote...")
 
 	repositories, err := findPrunableRepos(hostPaths)
@@ -1373,17 +1399,17 @@ func pruneRepos(gitter git.Gitter, hostPaths []string) int {
 				colorlog.PrintSubtleInfo(
 					fmt.Sprintf("Deleting %s", absolutePathToDelete))
 				err = os.RemoveAll(absolutePathToDelete)
-				count++
 				if err != nil {
 					log.Fatal(err)
 				}
+				pruned = append(pruned, absolutePathToDelete)
 			} else {
 				colorlog.PrintError("Pruning cancelled.  No more prunes will be considered.")
 			}
 		}
 	}
 
-	return count
+	return pruned
 }
 
 // formatDurationText formats duration in seconds to a human-readable string
@@ -1607,6 +1633,9 @@ func PrintConfigs() {
 	colorlog.PrintInfo("* Config Used   : " + os.Getenv("GHORG_CONFIG"))
 	if os.Getenv("GHORG_STATS_ENABLED") == "true" {
 		colorlog.PrintInfo("* Stats Enabled : " + os.Getenv("GHORG_STATS_ENABLED"))
+	}
+	if os.Getenv("GHORG_REPORT_FILE") != "" {
+		colorlog.PrintInfo("* Report File   : " + os.Getenv("GHORG_REPORT_FILE"))
 	}
 	colorlog.PrintInfo("* Ghorg version : " + GetVersion())
 

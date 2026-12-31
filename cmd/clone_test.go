@@ -852,7 +852,12 @@ func TestPruneRepos(t *testing.T) {
 	prunableBare := filepath.Join(testing, "prunnable-bare")
 	setUpGitRepository(t, prunableBare, true)
 
-	pruneRepos(NewMockGit(), []string{repository, repositoryBare})
+	pruned := pruneRepos(NewMockGit(), []string{repository, repositoryBare})
+
+	slices.Sort(pruned)
+	if want := []string{prunable, prunableBare}; !reflect.DeepEqual(pruned, want) {
+		t.Errorf("Expected pruneRepos to return %v, got %v", want, pruned)
+	}
 
 	if _, err := os.Stat(repository); os.IsNotExist(err) {
 		t.Errorf("Expected '%s' to exist, but it was deleted", repository)
