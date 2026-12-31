@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -317,7 +318,11 @@ func TestRepositoryFilter_FilterByExcludeMatchPrefix(t *testing.T) {
 
 func TestRepositoryFilter_GitHubWikis(t *testing.T) {
 	t.Cleanup(UnsetEnv("GHORG_"))
-	t.Setenv("HOME", t.TempDir())
+	// Keep a ghorgonly or ghorgignore in the developer's config dir out of the filters. Setting HOME
+	// is not enough, the home dir is cached after the first lookup in the test binary.
+	missing := filepath.Join(t.TempDir(), "missing")
+	t.Setenv("GHORG_ONLY_PATH", missing)
+	t.Setenv("GHORG_IGNORE_PATH", missing)
 	t.Setenv("GHORG_CLONE_WIKI", "true")
 	t.Setenv("GHORG_CLONE_PROTOCOL", "ssh")
 

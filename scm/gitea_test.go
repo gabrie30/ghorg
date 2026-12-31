@@ -43,6 +43,35 @@ func TestGitea_PrivateRepoURLHasNoToken(t *testing.T) {
 	}
 }
 
+// TestGitea_WikiHasRepoName checks that a wiki carries its repo's name, so
+// --match-prefix and the other name filters keep or drop the two together.
+func TestGitea_WikiHasRepoName(t *testing.T) {
+	t.Setenv("GHORG_CLONE_PROTOCOL", "https")
+	t.Setenv("GHORG_CLONE_WIKI", "true")
+	t.Setenv("GHORG_TOPICS", "")
+	t.Setenv("GHORG_SKIP_ARCHIVED", "false")
+	t.Setenv("GHORG_SKIP_FORKS", "false")
+
+	rp := mockGiteaRepository(1, "api-core")
+	rp.HasWiki = true
+
+	repos, err := Gitea{}.filter([]*gitea.Repository{rp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repos) != 2 || !repos[1].IsWiki {
+		t.Fatalf("Expected the repo and its wiki, got %+v", repos)
+	}
+	for _, r := range repos {
+		if r.Name != "api-core" {
+			t.Errorf("Expected Name=api-core for %q, got %q", r.Path, r.Name)
+		}
+	}
+	if repos[1].Path != "api-core.wiki" {
+		t.Errorf("Expected the wiki Path to stay api-core.wiki, got %q", repos[1].Path)
+	}
+}
+
 // mockGiteaRepository creates a mock Gitea repository for testing
 func mockGiteaRepository(id int64, name string) *gitea.Repository {
 	return &gitea.Repository{

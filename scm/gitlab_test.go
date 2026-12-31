@@ -459,6 +459,42 @@ func TestGitlabGetSnippets_FollowArchivedProject(t *testing.T) {
 	}
 }
 
+// A snippet made on a project carries the project's name so --match-prefix and
+// the other name filters keep or drop the snippet with its project
+func TestGitlabGetSnippets_RepoSnippetHasProjectName(t *testing.T) {
+	mux := http.NewServeMux()
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	mux.HandleFunc("/api/v4/projects/7/snippets", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `[{"id": 9, "title": "Deploy Notes", "project_id": 7, "web_url": "https://gitlab.com/group/api-core/-/snippets/9"}]`)
+	})
+
+	client, err := gitlab.NewClient("token", gitlab.WithBaseURL(server.URL))
+	if err != nil {
+		t.Fatalf("failed to create gitlab client: %v", err)
+	}
+
+	t.Setenv("GHORG_CLONE_SNIPPETS", "true")
+	t.Setenv("GHORG_CLONE_TYPE", "org")
+	t.Setenv("GHORG_SCM_BASE_URL", "")
+
+	cloneData := []Repo{{ID: "7", Name: "api-core", Path: "/api-core", CloneURL: "https://gitlab.com/group/api-core.git", URL: "https://gitlab.com/group/api-core.git"}}
+	snippets, err := Gitlab{Client: client}.GetSnippets(cloneData, "group")
+	if err != nil {
+		t.Fatalf("GetSnippets failed: %v", err)
+	}
+	if len(snippets) != 1 {
+		t.Fatalf("Expected one snippet, got %+v", snippets)
+	}
+	if snippets[0].Name != "api-core" {
+		t.Errorf("Expected the snippet Name to be its project's name api-core, got %q", snippets[0].Name)
+	}
+	if snippets[0].GitLabSnippetInfo.Title != "deploy-notes" {
+		t.Errorf("Expected the snippet title to stay deploy-notes, got %q", snippets[0].GitLabSnippetInfo.Title)
+	}
+}
+
 func TestGitlabGetSnippets_RootLevelBaseURLTrailingSlash(t *testing.T) {
 	mux := http.NewServeMux()
 	server := httptest.NewServer(mux)
@@ -486,6 +522,10 @@ func TestGitlabGetSnippets_RootLevelBaseURLTrailingSlash(t *testing.T) {
 	}
 	if len(snippets) != 1 || !snippets[0].IsGitLabRootLevelSnippet {
 		t.Fatalf("Expected the root level snippet, got %+v", snippets)
+	}
+	// A root level snippet has no project, so name filters match its title
+	if snippets[0].Name != "root" {
+		t.Errorf("Expected the root level snippet Name to be its title root, got %q", snippets[0].Name)
 	}
 }
 

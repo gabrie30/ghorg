@@ -19,7 +19,9 @@ func wikiURL(repoURL string) string {
 type Repo struct {
 	// The ID of the repo that is assigned via the SCM provider. This is used for example with gitlab snippets on cloud gropus where we need to know the repo id to look up all he snippets it has.
 	ID string `json:"id"`
-	// Name is the name of the repo https://www.github.com/gabrie30/ghorg.git the Name would be ghorg
+	// Name is the name of the repo https://www.github.com/gabrie30/ghorg.git the Name would be ghorg. A wiki and a GitLab
+	// snippet made on a repo carry the name of that repo, so the name filters keep or drop them with it. A root level
+	// snippet has no repo and carries its slugified title.
 	Name string `json:"name"`
 	// HostPath is the path on the users machine that the repo will be cloned to. Its used in all the git commands to locate the directory of the repo. HostPath is updated for wikis and snippets because the folder for the clone is appended with .wiki and .snippet
 	HostPath string `json:"host_path"`

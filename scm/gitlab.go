@@ -353,6 +353,9 @@ func (c Gitlab) GetSnippets(cloneData []Repo, target string) ([]Repo, error) {
 			// Since this isn't a root level repo we want to find which repo the snippet is coming from
 			for _, cloneTarget := range cloneData {
 				if cloneTarget.ID == strconv.FormatInt(snippet.ProjectID, 10) {
+					// The project's name lets name filters keep or drop the snippet with it.
+					// The snippet's own title stays in GitLabSnippetInfo.Title.
+					s.Name = cloneTarget.Name
 					s.CloneURL = c.createRepoSnippetCloneURL(cloneTarget.CloneURL, snippetID)
 					s.Path = cloneTarget.Path
 					// The snippets of an archived project follow it into _ghorg_archive
@@ -658,7 +661,8 @@ func (c Gitlab) filter(group string, ps []*gitlab.Project) []Repo {
 
 		if p.WikiAccessLevel != gitlab.DisabledAccessControl && os.Getenv("GHORG_CLONE_WIKI") == "true" {
 			wiki := Repo{}
-			// wiki needs name for gitlab name collisions
+			// The project's name lets name filters keep or drop the wiki with it, and renames
+			// the wiki with the project when two projects share a name
 			wiki.Name = p.Name
 			wiki.IsWiki = true
 			wiki.IsArchived = r.IsArchived

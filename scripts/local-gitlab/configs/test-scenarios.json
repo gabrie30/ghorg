@@ -981,6 +981,34 @@
                 "test -f {{.GhorgDir}}/local-gitlab-latest-archive-move/_ghorg_archive/archived-repo/.git/ghorg-move-marker",
                 "git -C {{.GhorgDir}}/local-gitlab-latest-archive-move/_ghorg_archive/archived-repo rev-parse HEAD"
             ]
+        },
+        {
+            "name": "snippets-follow-repo-match-prefix",
+            "description": "Test --match-prefix keeps a project's snippets with it. The snippet title, Snippet for baz0, does not start with the prefix, so it has to match by its project's name",
+            "command": "ghorg clone local-gitlab-group2 --scm=gitlab --base-url={{.BaseURL}} --token={{.Token}} --clone-snippets --match-prefix=baz0 --output-dir=local-gitlab-latest-snippets-match-prefix",
+            "run_twice": false,
+            "expected_structure": [
+                "local-gitlab-latest-snippets-match-prefix/baz0",
+                "local-gitlab-latest-snippets-match-prefix/baz0.snippets"
+            ],
+            "unexpected_structure": [
+                "local-gitlab-latest-snippets-match-prefix/baz1",
+                "local-gitlab-latest-snippets-match-prefix/baz1.snippets"
+            ]
+        },
+        {
+            "name": "snippets-follow-repo-exclude-match-prefix",
+            "description": "Test --exclude-match-prefix drops a project's snippets with it and keeps the snippets of the other projects",
+            "command": "ghorg clone local-gitlab-group2 --scm=gitlab --base-url={{.BaseURL}} --token={{.Token}} --clone-snippets --exclude-match-prefix=baz0 --output-dir=local-gitlab-latest-snippets-exclude-prefix",
+            "run_twice": false,
+            "expected_structure": [
+                "local-gitlab-latest-snippets-exclude-prefix/baz1",
+                "local-gitlab-latest-snippets-exclude-prefix/baz1.snippets"
+            ],
+            "unexpected_structure": [
+                "local-gitlab-latest-snippets-exclude-prefix/baz0",
+                "local-gitlab-latest-snippets-exclude-prefix/baz0.snippets"
+            ]
         }
     ]
 }
