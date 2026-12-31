@@ -634,3 +634,38 @@ func BenchmarkRepositoryFilter_FilterByPrefix(b *testing.B) {
 		filter.FilterByMatchPrefix(repos)
 	}
 }
+
+func TestRepositoryFilter_FilterFilesInXDGConfigHome(t *testing.T) {
+	xdg := t.TempDir()
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", xdg)
+	t.Setenv("GHORG_IGNORE_PATH", "")
+	t.Setenv("GHORG_ONLY_PATH", "")
+
+	confDir := filepath.Join(xdg, "ghorg")
+	if err := os.MkdirAll(confDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{"ghorgignore": "ignored", "ghorgonly": "org/"} {
+		if err := os.WriteFile(filepath.Join(confDir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	repos := []scm.Repo{
+		{Name: "repo1", URL: "https://github.com/org/repo1"},
+		{Name: "ignored", URL: "https://github.com/org/ignored"},
+		{Name: "repo2", URL: "https://github.com/other/repo2"},
+	}
+	filter := NewRepositoryFilter()
+
+	result := filter.FilterByGhorgignore(repos)
+	if expected := []scm.Repo{repos[0], repos[2]}; !reflect.DeepEqual(result, expected) {
+		t.Errorf("ghorgignore: expected %v, got %v", expected, result)
+	}
+
+	result = filter.FilterByGhorgonly(repos)
+	if expected := []scm.Repo{repos[0], repos[1]}; !reflect.DeepEqual(result, expected) {
+		t.Errorf("ghorgonly: expected %v, got %v", expected, result)
+	}
+}

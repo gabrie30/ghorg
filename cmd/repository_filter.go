@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/gabrie30/ghorg/colorlog"
+	"github.com/gabrie30/ghorg/configs"
 	"github.com/gabrie30/ghorg/scm"
 )
 
@@ -241,22 +242,10 @@ func (rf *RepositoryFilter) FilterByTargetReposPath(cloneTargets []scm.Repo) []s
 
 // FilterByGhorgonly filters repositories to only include those matching patterns in ghorgonly file
 func (rf *RepositoryFilter) FilterByGhorgonly(cloneTargets []scm.Repo) []scm.Repo {
-	onlyLocation := os.Getenv("GHORG_ONLY_PATH")
-	if onlyLocation != "" {
-		_, err := os.Stat(onlyLocation)
-		if os.IsNotExist(err) {
-			return cloneTargets
-		}
-	} else {
-		// Use default location
-		defaultOnlyPath := filepath.Join(os.Getenv("HOME"), ".config", "ghorg", "ghorgonly")
-		_, err := os.Stat(defaultOnlyPath)
-		if os.IsNotExist(err) {
-			return cloneTargets
-		}
+	if _, err := os.Stat(configs.GhorgOnlyLocation()); os.IsNotExist(err) {
+		return cloneTargets
 	}
 
-	// Read ghorgonly patterns
 	toInclude, err := readGhorgOnly()
 	if err != nil {
 		colorlog.PrintErrorAndExit(fmt.Sprintf("Error parsing your ghorgonly, error: %v", err))
@@ -283,22 +272,10 @@ func (rf *RepositoryFilter) FilterByGhorgonly(cloneTargets []scm.Repo) []scm.Rep
 
 // FilterByGhorgignore filters out repositories listed in the ghorgignore file
 func (rf *RepositoryFilter) FilterByGhorgignore(cloneTargets []scm.Repo) []scm.Repo {
-	ignoreLocation := os.Getenv("GHORG_IGNORE_PATH")
-	if ignoreLocation != "" {
-		_, err := os.Stat(ignoreLocation)
-		if os.IsNotExist(err) {
-			return cloneTargets
-		}
-	} else {
-		// Use default location
-		defaultIgnorePath := filepath.Join(os.Getenv("HOME"), ".config", "ghorg", "ghorgignore")
-		_, err := os.Stat(defaultIgnorePath)
-		if os.IsNotExist(err) {
-			return cloneTargets
-		}
+	if _, err := os.Stat(configs.GhorgIgnoreLocation()); os.IsNotExist(err) {
+		return cloneTargets
 	}
 
-	// Read ghorgignore patterns
 	toIgnore, err := readGhorgIgnore()
 	if err != nil {
 		colorlog.PrintErrorAndExit(fmt.Sprintf("Error parsing your ghorgignore, error: %v", err))
