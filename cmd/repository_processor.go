@@ -463,6 +463,12 @@ func (rp *RepositoryProcessor) handleNewRepository(repo *scm.Repo, res *RepoResu
 		err := rp.git.Checkout(*repo)
 		if err != nil {
 			rp.addInfo(res, fmt.Sprintf("Could not checkout out %s, branch may not exist or may not have any contents/commits, no changes to: %s Error: %v", repo.CloneBranch, repo.URL, err))
+
+			// The clone stays on disk, so strip its credentials here too
+			err = rp.git.SetOrigin(*repo)
+			if err != nil {
+				rp.addError(res, fmt.Sprintf("Problem trying to set remote: %s Error: %v", repo.URL, err))
+			}
 			return false
 		}
 	}

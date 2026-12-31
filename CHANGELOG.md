@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 ### Deprecated
 ### Removed
 ### Fixed
+- The token no longer stays in the `origin` remote in `.git/config` when the `--branch` (`GHORG_BRANCH`) checkout fails after an https clone, because the repo does not have the branch or with `--backup`. Running ghorg again resets the remote of existing clones
 ### Security
 
 ## [1.11.22] - 1/1/27
