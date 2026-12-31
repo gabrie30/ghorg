@@ -781,3 +781,26 @@ func TestGitlabCreateRepoSnippetCloneURL(t *testing.T) {
 		}
 	}
 }
+
+func TestGitlabGetSnippets_NetworkErrorSkipsProject(t *testing.T) {
+	server := httptest.NewServer(http.NotFoundHandler())
+	server.Close()
+
+	client, err := gitlab.NewClient("token", gitlab.WithBaseURL(server.URL), gitlab.WithCustomRetryMax(0))
+	if err != nil {
+		t.Fatalf("failed to create gitlab client: %v", err)
+	}
+
+	t.Setenv("GHORG_CLONE_SNIPPETS", "true")
+	t.Setenv("GHORG_CLONE_TYPE", "org")
+	t.Setenv("GHORG_SCM_BASE_URL", "")
+
+	cloneData := []Repo{{ID: "7", Name: "repo1", Path: "/repo1", CloneURL: "https://gitlab.com/group/repo1.git", URL: "https://gitlab.com/group/repo1.git"}}
+	snippets, err := Gitlab{Client: client}.GetSnippets(cloneData, "group")
+	if err != nil {
+		t.Fatalf("GetSnippets failed: %v", err)
+	}
+	if len(snippets) != 0 {
+		t.Fatalf("Expected no snippets, got %d", len(snippets))
+	}
+}

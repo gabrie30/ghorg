@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 ### Deprecated
 ### Removed
 ### Fixed
+- `--clone-snippets` panicking when GitLab can't be reached while listing a project's snippets; that project's snippets are now skipped with an error
 ### Security
 
 ## [1.11.21] - 12/31/2026

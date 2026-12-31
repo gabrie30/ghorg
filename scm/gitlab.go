@@ -236,7 +236,7 @@ func (c Gitlab) getRepoSnippets(r Repo) []*gitlab.Snippet {
 	for {
 		snippets, resp, err := c.ProjectSnippets.ListSnippets(r.ID, opt)
 
-		if resp.StatusCode == 403 {
+		if resp != nil && resp.StatusCode == 403 {
 			break
 		}
 
