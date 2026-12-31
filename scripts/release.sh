@@ -21,6 +21,19 @@ fail() {
 
 command -v gh >/dev/null || fail "the GitHub CLI (gh) is required"
 
+# gh's login may be a fine-grained token for an organization, which cannot reach this repo, because
+# a fine-grained token covers a single owner. So use a token saved for releases in the macOS keychain
+# when there is one, unless a token is already set. Save one with Contents: Read and write on this repo:
+#   security add-generic-password -a "$USER" -s ghorg-release-token -w
+KEYCHAIN_SERVICE=ghorg-release-token
+if [ -z "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ] && command -v security >/dev/null &&
+    keychain_token=$(security find-generic-password -s "$KEYCHAIN_SERVICE" -w 2>/dev/null) &&
+    [ -n "$keychain_token" ]; then
+    export GH_TOKEN="$keychain_token"
+    echo "Using the GitHub token from the $KEYCHAIN_SERVICE keychain item"
+fi
+unset keychain_token
+
 version=$(sed -nE 's/^const ghorgVersion = "(v[0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' cmd/version.go)
 [ -n "$version" ] || fail "could not read ghorgVersion from cmd/version.go"
 changelog_heading="## [${version#v}]"
