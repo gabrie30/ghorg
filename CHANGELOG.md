@@ -3,6 +3,14 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
+## [1.11.22] - unreleased
+### Added
+### Changed
+### Deprecated
+### Removed
+### Fixed
+### Security
+
 ## [1.11.21] - 12/31/2026
 ### Added
 - `--output-dir-archived` (`GHORG_OUTPUT_DIR_ARCHIVED`) clones archived repos into a `_ghorg_archive` folder inside the output directory. An existing clone is moved there when a repo is archived, and back when it is unarchived. `--skip-archived` takes precedence. With `--preserve-dir` the group's folders are kept inside `_ghorg_archive`. GitHub, GitLab, Gitea, and Codeberg only; thanks @tuandtb0801
