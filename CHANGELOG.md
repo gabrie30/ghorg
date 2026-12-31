@@ -6,8 +6,8 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 ## [1.11.20] - unreleased
 ### Added
 - `--output-dir-archived` (`GHORG_OUTPUT_DIR_ARCHIVED`) clones archived repos into a `_ghorg_archive` folder inside the output directory. An existing clone is moved there when a repo is archived, and back when it is unarchived. `--skip-archived` takes precedence. With `--preserve-dir` the group's folders are kept inside `_ghorg_archive`. GitHub, GitLab, Gitea, and Codeberg only; thanks @tuandtb0801
-- `--scm=azuredevops` clones the Git repositories of an Azure DevOps organization, or of one project with `--clone-type=user` and `org/project`. Authentication is a personal access token (`GHORG_AZUREDEVOPS_TOKEN` or `--token`). See `ghorg examples azuredevops`
-- `--github-user-option=stars` clones the repos a GitHub user has starred. They go into a `<user>_stars` folder, each in a folder named `<owner>_<repo>` because starred repos from different owners can share a name
+- `--scm=azuredevops` clones the Git repositories of an Azure DevOps organization, or of one project with `--clone-type=user` and `org/project`. Authentication is a personal access token (`GHORG_AZUREDEVOPS_TOKEN` or `--token`). See `ghorg examples azuredevops`; thanks @tuandtb0801
+- `--github-user-option=stars` clones the repos a GitHub user has starred. They go into a `<user>_stars` folder, each in a folder named `<owner>_<repo>` because starred repos from different owners can share a name; thanks @tuandtb0801
 - `--rate-limit-wait-seconds` and `--rate-limit-retries` (`GHORG_RATE_LIMIT_WAIT_SECONDS`, `GHORG_RATE_LIMIT_RETRIES`) control how ghorg waits when a git host rate limits clones or pulls
 ### Changed
 - GitLab `all-groups` clones now name each group by its path as well as its ID while fetching, e.g. `fetching repos for group: team-a (42)`
@@ -17,20 +17,28 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 - Clones and pulls that a git host rate limits with HTTP 429 now pause all git operations and retry, instead of failing with `exit status 128`. Codeberg allows about 20 clones per IP every 2 minutes, so most repos in a larger codeberg.org org failed to clone
 - `--gitlab-group-match-regex` finding no repos with `all-groups`, and `--gitlab-group-exclude-match-regex` excluding groups by their numeric ID; both now only match project paths; thanks @ksuvar
 - An invalid `--match-regex`, `--exclude-match-regex`, `--gitlab-group-match-regex` or `--gitlab-group-exclude-match-regex` now stops ghorg with an error naming the setting before anything is fetched, instead of a panic
-- Spaces around a line in the `ghorgonly`, `ghorgignore` and target repos files no longer keep it from matching
-- `GHORG_TOKEN_CMD` and the reclone `token_cmd` being ignored with `--scm=codeberg`
-- `--token` or `GHORG_BITBUCKET_OAUTH_TOKEN` with a path to a file sending the path itself as the token with `--scm=bitbucket`
-- `--protect-local` leaving a repo on the default branch when the pull or the Git LFS fetch failed; the branch you had checked out is now restored in that case too
-- `--protect-local` discarding uncommitted changes and untracked files when `GHORG_DEBUG` is set; a clone that cannot be checked for local changes is now skipped. `--fetch-git-lfs`, `--prune-untouched` and the new commits count also work with `GHORG_DEBUG` set
-- GitLab groups with more than 10,000 projects, and instances with more than 10,000 top level groups, now return all of them; only the first 100 were found, and `--prune` deleted the clones of the others
+- Spaces around a line in the `ghorgonly`, `ghorgignore` and target repos files no longer keep it from matching; thanks @monlex13
+- `GHORG_TOKEN_CMD` and the reclone `token_cmd` being ignored with `--scm=codeberg`; thanks @tiennm99
+- `--token` or `GHORG_BITBUCKET_OAUTH_TOKEN` with a path to a file sending the path itself as the token with `--scm=bitbucket`; thanks @tiennm99
+- `--protect-local` leaving a repo on the default branch when the pull or the Git LFS fetch failed; the branch you had checked out is now restored in that case too; thanks @ksuvar
+- `--protect-local` discarding uncommitted changes and untracked files when `GHORG_DEBUG` is set; a clone that cannot be checked for local changes is now skipped. `--fetch-git-lfs`, `--prune-untouched` and the new commits count also work with `GHORG_DEBUG` set; thanks @ksuvar
+- GitLab groups with more than 10,000 projects, and instances with more than 10,000 top level groups, now return all of them; only the first 100 were found, and `--prune` deleted the clones of the others; thanks @Hexay
 - `--github-user-gists` failing to update a gist whose default branch is not `master`; thanks @ksuvar
 - `--prune` without `--prune-no-confirm` panicking with `panic: EOF` when no answer could be read, as with `ghorg reclone`, cron, or stdin redirected from `/dev/null`. The prompt now defaults to no and prints a message suggesting `--prune-no-confirm`; thanks @baimocn
 - `--match-prefix`, `--exclude-match-prefix`, `--match-regex` and `--exclude-match-regex` now keep or drop a repo's wiki with the repo on GitHub, Gitea and Codeberg, and a GitLab project's snippets with the project. Including a repo left its wiki or snippets out, and excluding it still cloned them. GitLab snippets were matched by their title. A `--repo-filter-hook` now gets the repo's name in the `name` of these wikis and snippets, the snippet's title is in `gitlab_snippet_info.title`; thanks @Anarki247
+- `--ssh-hostname` (`GHORG_SSH_HOSTNAME`) having no effect on clone URLs in the `ssh://user@host:port/path` form, such as the ones Bitbucket Server returns. The user and port are kept; thanks @baimocn
+- `--clone-type=user` with `--base-url` failing on GitHub Enterprise; the API requests were sent without the `/api/v3/` path; thanks @omarmohelal
+- GitLab project snippets failing to clone with `--protocol=ssh`, or when the host or project name contains `.git`. The snippet URL is now built from its project's clone URL; thanks @omarmohelal
+- GitLab root level snippets not being cloned with `--clone-snippets` when `--base-url` ends with a slash; thanks @omarmohelal
+- `--target-repos-path` names that match no repo not being listed in the clone summary; the message was dropped before it was printed; thanks @omarmohelal
+- `--stats-enabled` writing the header again before every row of the `ghorg_stats_new_header_*.csv` file it uses when the existing stats file has an older header; thanks @omarmohelal
+- `--clone-wiki` skipping the wiki of a repo whose name or host contains `.git`, such as `octocat.github.io`, because the wiki URL was built wrong; thanks @Bungic
+- `--scm=gitlab --clone-type=user` never finishing for a user with more than 100 projects. An error fetching a user's projects now stops ghorg, instead of going on with a partial list that `--prune` would delete clones from; thanks @Bungic
 ### Security
 - Release archives now have GitHub build provenance attestations, see SECURITY.md to verify a download with `gh attestation verify`
 - Gitea and Codeberg private and internal repos cloned over https no longer keep the token in the `origin` remote in `.git/config`, or print it in messages such as `Success cloning` and `--dry-run` output. Running ghorg again resets the remote of clones it updates. Rotate tokens used with earlier versions if those clones or logs were shared
-- `ghorg reclone` now masks the token in the `> ghorg clone ...` line it prints for every form of `-t`/`--token`. Extra spaces before the value, an attached value (`-tTOKEN`), a second token flag, or an earlier argument ending in `-t` (an org named `my-org-t`) printed it in full
-- `ghorg reclone --list` now masks the token in each `cmd:` line the same way; it printed the `-t`/`--token` value in full
+- `ghorg reclone` now masks the token in the `> ghorg clone ...` line it prints for every form of `-t`/`--token`. Extra spaces before the value, an attached value (`-tTOKEN`), a second token flag, or an earlier argument ending in `-t` (an org named `my-org-t`) printed it in full; thanks @JROtto5
+- `ghorg reclone --list` now masks the token in each `cmd:` line the same way; it printed the `-t`/`--token` value in full; thanks @JROtto5 and @tiennm99
 
 ## [1.11.19] - 12/20/26
 ### Added
