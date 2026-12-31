@@ -604,6 +604,73 @@ go install github.com/gabrie30/csvToJson@latest && \
 csvToJson _ghorg_stats.csv
 ```
 
+## Clone Reports
+
+To find out what happened to each repo in a clone, for example from a CI pipeline, pass `--report-file` (or set `GHORG_REPORT_FILE`). At the end of the run ghorg writes a JSON report listing every repo with its local path, the action taken, and whether it succeeded, was skipped, or failed.
+
+```bash
+ghorg clone my-org --report-file=/tmp/ghorg-report.json
+
+# list the repos that failed and why
+jq -r '.repos[] | select(.status == "failed") | "\(.name): \(.errors | join("; "))"' /tmp/ghorg-report.json
+```
+
+The report always describes the last run. It is replaced on every run, and removed when a run starts, so a run that stops early (for example on an invalid token) leaves no report instead of the previous one. To keep the history of your clones, use [ghorg stats](#tracking-clone-data-over-time). The report is not written with `--dry-run`. If it cannot be written, ghorg exits with `GHORG_EXIT_CODE_ON_CLONE_ISSUES`. With `ghorg reclone`, give each entry its own `--report-file`, otherwise each entry replaces the report of the one before it.
+
+```json
+{
+  "ghorg_version": "v1.11.20",
+  "started_at": "2026-12-31T09:30:33-08:00",
+  "finished_at": "2026-12-31T09:30:43-08:00",
+  "scm_type": "github",
+  "clone_type": "org",
+  "target": "my-org",
+  "output_dir": "/home/me/ghorg/my-org",
+  "summary": { "total": 2, "success": 1, "skipped": 0, "failed": 1 },
+  "repos": [
+    {
+      "name": "api",
+      "type": "repo",
+      "url": "https://github.com/my-org/api.git",
+      "path": "/home/me/ghorg/my-org/api",
+      "branch": "main",
+      "action": "pull",
+      "status": "success",
+      "new_commits": 3,
+      "errors": [],
+      "infos": []
+    },
+    {
+      "name": "legacy",
+      "type": "repo",
+      "url": "https://github.com/my-org/legacy.git",
+      "path": "/home/me/ghorg/my-org/legacy",
+      "branch": "main",
+      "action": "clone",
+      "status": "failed",
+      "new_commits": 0,
+      "errors": ["Problem trying to clone: https://github.com/my-org/legacy.git Error: exit status 128"],
+      "infos": []
+    }
+  ]
+}
+```
+
+Each entry in `repos` has these fields. Repos are sorted by `path`.
+
+- **name**: Name of the repo. A wiki, or a snippet made on a repo, has the name of that repo
+- **type**: `repo`, `wiki`, `snippet`, or `gist`
+- **url**: URL of the repo, the same one ghorg sets as the remote of the clone. It never contains a token
+- **path**: Location of the clone on disk
+- **branch**: Branch ghorg checked out
+- **action**: What ghorg did with the repo. `clone` for a new clone, `pull` to update an existing one, `fetch` with `--no-clean`, `update_remote` with `--backup`, and `prune` for a clone deleted by `--prune` or `--prune-untouched`
+- **status**: `success`, `skipped` (nothing failed but the repo was not updated, such as an empty wiki or a repo `--protect-local` kept), or `failed`
+- **new_commits**: Number of commits the pull brought in
+- **errors**: The clone issues for this repo. A repo can have errors and still succeed, for example when a clone could not be moved into `_ghorg_archive` and was cloned again
+- **infos**: The clone info messages for this repo, and the reason `--protect-local` skipped it
+
+With `--prune-untouched` ghorg only deletes clones, so the report lists the clones it deleted. Entries for deleted clones have no `type`, `url`, or `branch`.
+
 ## Profiling Clones
 
 ghorg can profile its own clone runs with pprof (`--pprof`) and runtime execution tracing (`--trace`). See [examples/profiling.md](https://github.com/gabrie30/ghorg/blob/master/examples/profiling.md) for full documentation, or read it in your terminal with `ghorg examples profiling`.

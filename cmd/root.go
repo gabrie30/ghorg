@@ -46,6 +46,7 @@ var (
 	ghorgOnlyPath                string
 	targetReposPath              string
 	repoFilterHook               string
+	reportFile                   string
 	ghorgReClonePath             string
 	githubAppID                  string
 	githubAppPemPath             string
@@ -388,6 +389,7 @@ func InitConfig() {
 	getOrSetDefaults("GHORG_TOKEN_CMD")
 	getOrSetDefaults("GHORG_TARGET_REPOS_PATH")
 	getOrSetDefaults("GHORG_REPO_FILTER_HOOK")
+	getOrSetDefaults("GHORG_REPORT_FILE")
 	getOrSetDefaults("GHORG_CLONE_DEPTH")
 	getOrSetDefaults("GHORG_GITHUB_TOKEN")
 	getOrSetDefaults("GHORG_GITHUB_TOKEN_FROM_GITHUB_APP")
@@ -483,6 +485,7 @@ func init() {
 	cloneCmd.Flags().BoolVar(&backup, "backup", false, "GHORG_BACKUP - Create bare mirror clones suitable for backups. No working directory, includes all refs. Ignores --branch flag")
 	cloneCmd.Flags().BoolVar(&quietMode, "quiet", false, "GHORG_QUIET - Reduce output to only critical messages. Useful for scripting or when you don't want verbose logging")
 	cloneCmd.Flags().BoolVar(&includeSubmodules, "include-submodules", false, "GHORG_INCLUDE_SUBMODULES - Initialize and update git submodules for all repositories. Applies to both clone and pull operations")
+	cloneCmd.Flags().StringVar(&reportFile, "report-file", "", "GHORG_REPORT_FILE - Path to write a JSON report of the clone to, listing each repo with its path, the action taken, and whether it succeeded, was skipped, or failed. Replaced on every run. Useful for pipelines that need to know which repos failed")
 	cloneCmd.Flags().BoolVar(&ghorgStatsEnabled, "stats-enabled", false, "GHORG_STATS_ENABLED - Generate a CSV file (_ghorg_stats.csv) with statistics about each clone (commits, size, etc). Useful for tracking repository metrics over time")
 	cloneCmd.Flags().BoolVar(&ghorgPprofEnabled, "pprof", false, "GHORG_PPROF - Enable pprof profiling of the clone. Writes CPU (ghorg-cpu.pprof), heap (ghorg-heap.pprof), goroutine (ghorg-goroutine.pprof), block (ghorg-block.pprof) and mutex (ghorg-mutex.pprof) profiles to the current working directory, analyze with 'go tool pprof'")
 	cloneCmd.Flags().BoolVar(&ghorgTraceEnabled, "trace", false, "GHORG_TRACE - Enable runtime execution tracing of the clone. Writes a trace (ghorg-trace.out) to the current working directory, analyze with 'go tool trace'. Trace files can get large on big clones")

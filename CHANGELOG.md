@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 - `--scm=azuredevops` clones the Git repositories of an Azure DevOps organization, or of one project with `--clone-type=user` and `org/project`. Authentication is a personal access token (`GHORG_AZUREDEVOPS_TOKEN` or `--token`). See `ghorg examples azuredevops`; thanks @tuandtb0801
 - `--github-user-option=stars` clones the repos a GitHub user has starred. They go into a `<user>_stars` folder, each in a folder named `<owner>_<repo>` because starred repos from different owners can share a name; thanks @tuandtb0801
 - `--rate-limit-wait-seconds` and `--rate-limit-retries` (`GHORG_RATE_LIMIT_WAIT_SECONDS`, `GHORG_RATE_LIMIT_RETRIES`) control how ghorg waits when a git host rate limits clones or pulls
+- `--report-file` (`GHORG_REPORT_FILE`) writes a JSON report at the end of a clone listing each repo with its path, the action taken, and whether it succeeded, was skipped, or failed, with the errors for that repo. The file is replaced on every run. See [clone reports](https://github.com/gabrie30/ghorg#clone-reports); thanks @Fractlord
 ### Changed
 - GitLab `all-groups` clones now name each group by its path as well as its ID while fetching, e.g. `fetching repos for group: team-a (42)`
 ### Deprecated

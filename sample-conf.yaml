@@ -297,6 +297,14 @@ GHORG_NO_DIR_SIZE: false
 # flag (--stats-enabled)
 GHORG_STATS_ENABLED: false
 
+# Path to write a JSON report of each clone to, listing every repo with its path, the action taken, and whether it succeeded, was skipped, or failed
+# The file is replaced on every run and removed when a run starts, so it always describes the last run. Not written with --dry-run
+# Relative paths are relative to the directory ghorg is run from. If the report cannot be written, ghorg exits with GHORG_EXIT_CODE_ON_CLONE_ISSUES
+# With ghorg reclone, set a different --report-file in each entry instead, otherwise every entry replaces the report of the one before it
+# More information at https://github.com/gabrie30/ghorg?tab=readme-ov-file#clone-reports
+# flag (--report-file) eg: --report-file=/tmp/ghorg-report.json
+GHORG_REPORT_FILE:
+
 # Enables pprof profiling of the clone command
 # Writes a CPU profile (ghorg-cpu.pprof), a heap profile (ghorg-heap.pprof), a goroutine profile (ghorg-goroutine.pprof), a block profile (ghorg-block.pprof) and a mutex profile (ghorg-mutex.pprof) to the directory the command is run from
 # The heap, goroutine, block and mutex profiles are snapshots taken when the clone finishes

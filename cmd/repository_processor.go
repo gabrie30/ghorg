@@ -35,6 +35,7 @@ type RepositoryProcessor struct {
 	untouchedRepos []string
 	protectedRepos []string
 	hostPaths      []string
+	results        []RepoResult
 }
 
 // CloneStats tracks statistics during clone operations
@@ -67,14 +68,17 @@ func (rp *RepositoryProcessor) ProcessRepository(repo *scm.Repo, repoNameWithCol
 	// Set the final host path
 	repo.HostPath = rp.buildHostPath(*repo, finalRepoSlug)
 	rp.addHostPath(repo.HostPath)
-	rp.moveArchivedClone(repo)
+
+	// Collects the messages for this repo while it is processed, for the GHORG_REPORT_FILE
+	res := &RepoResult{}
+	rp.moveArchivedClone(repo, res)
 
 	// Handle prune untouched logic
 	if rp.shouldPruneUntouched(repo) {
 		return
 	}
 
-	// Skip if prune untouched is active (only prune, don't clone)
+	// Skip if prune untouched is active (only prune, don't clone). CloneAllRepos reports the repos it deletes.
 	if os.Getenv("GHORG_PRUNE_UNTOUCHED") == "true" {
 		return
 	}
@@ -84,22 +88,21 @@ func (rp *RepositoryProcessor) ProcessRepository(repo *scm.Repo, repoNameWithCol
 
 	// Determine if this repo exists locally
 	repoWillBePulled := repoExistsLocally(*repo)
-	var action string
 
 	// Process the repository (clone or update)
+	var success bool
 	if repoWillBePulled {
-		success := rp.handleExistingRepository(repo, &action)
-		if !success {
-			return
-		}
+		success = rp.handleExistingRepository(repo, res)
 	} else {
-		success := rp.handleNewRepository(repo, &action)
-		if !success {
-			return
-		}
+		success = rp.handleNewRepository(repo, res)
+	}
+	rp.addResult(repo, res, success)
+	if !success {
+		return
 	}
 
 	// Print unified success message (matching original behavior)
+	action := reportActionVerbs[res.Action]
 	if repoWillBePulled && repo.Commits.CountDiff > 0 {
 		colorlog.PrintSuccess(fmt.Sprintf("Success %s %s, branch: %s, new commits: %d", action, repo.URL, repo.CloneBranch, repo.Commits.CountDiff))
 	} else {
@@ -203,7 +206,7 @@ func otherArchivePath(hostPath string) string {
 // moveArchivedClone moves an existing clone into or out of _ghorg_archive when the repo was archived or unarchived, or
 // --output-dir-archived was turned on or off. The clone is then updated in place instead of cloned again, and is not
 // left behind at the old path for --prune to delete.
-func (rp *RepositoryProcessor) moveArchivedClone(repo *scm.Repo) {
+func (rp *RepositoryProcessor) moveArchivedClone(repo *scm.Repo, res *RepoResult) {
 	if repoExistsLocally(*repo) {
 		return
 	}
@@ -217,11 +220,11 @@ func (rp *RepositoryProcessor) moveArchivedClone(repo *scm.Repo) {
 	}
 
 	if err := os.MkdirAll(filepath.Dir(repo.HostPath), 0o700); err != nil {
-		rp.addError(fmt.Sprintf("Could not move %s to %s, it will be cloned again. Error: %v", from, repo.HostPath, err))
+		rp.addError(res, fmt.Sprintf("Could not move %s to %s, it will be cloned again. Error: %v", from, repo.HostPath, err))
 		return
 	}
 	if err := os.Rename(from, repo.HostPath); err != nil {
-		rp.addError(fmt.Sprintf("Could not move %s to %s, it will be cloned again. Error: %v", from, repo.HostPath, err))
+		rp.addError(res, fmt.Sprintf("Could not move %s to %s, it will be cloned again. Error: %v", from, repo.HostPath, err))
 		return
 	}
 	colorlog.PrintInfo(fmt.Sprintf("Moved %s to %s", from, repo.HostPath))
@@ -339,8 +342,8 @@ func (rp *RepositoryProcessor) hasLocalWork(repo *scm.Repo) (bool, string, error
 }
 
 // handleExistingRepository processes repositories that already exist locally
-func (rp *RepositoryProcessor) handleExistingRepository(repo *scm.Repo, action *string) bool {
-	*action = "pulling"
+func (rp *RepositoryProcessor) handleExistingRepository(repo *scm.Repo, res *RepoResult) bool {
+	res.Action = reportActionPull
 
 	// The gist API does not report the default branch. Keep the master
 	// fallback if the clone has no usable origin/HEAD.
@@ -361,19 +364,22 @@ func (rp *RepositoryProcessor) handleExistingRepository(repo *scm.Repo, action *
 			hasChanges, reason, err := rp.hasLocalChanges(repo)
 			if err != nil {
 				// The clone might hold local work, so leave it alone
-				rp.addError(fmt.Sprintf("Could not check for local changes, no changes made on: %s Error: %v", repo.Name, err))
+				rp.addError(res, fmt.Sprintf("Could not check for local changes, no changes made on: %s Error: %v", repo.Name, err))
 				return false
 			}
 			if hasChanges {
 				rp.addProtected(repo.HostPath)
-				colorlog.PrintInfo(fmt.Sprintf("Skipping %s: %s (--protect-local)", repo.URL, reason))
+				msg := fmt.Sprintf("Skipping %s: %s (--protect-local)", repo.URL, reason)
+				colorlog.PrintInfo(msg)
+				// Only for the report, a protected repo is not a clone info and does not change the exit code
+				res.Infos = append(res.Infos, msg)
 				return false
 			}
 
 			// Repo is clean, save current branch for restoration after pull
 			originalBranch, err = rp.git.GetCurrentBranch(*repo)
 			if err != nil {
-				rp.addInfo(fmt.Sprintf("Could not get current branch on %s: %v", repo.Name, err))
+				rp.addInfo(res, fmt.Sprintf("Could not get current branch on %s: %v", repo.Name, err))
 			} else if originalBranch != "" && originalBranch != "HEAD" && originalBranch != repo.CloneBranch {
 				// Only restore if on a different branch than what we'll checkout
 				shouldRestoreBranch = true
@@ -384,26 +390,26 @@ func (rp *RepositoryProcessor) handleExistingRepository(repo *scm.Repo, action *
 	// Set origin with credentials
 	err := rp.git.SetOriginWithCredentials(*repo)
 	if err != nil {
-		rp.addError(fmt.Sprintf("Problem setting remote with credentials on: %s Error: %v", repo.Name, err))
+		rp.addError(res, fmt.Sprintf("Problem setting remote with credentials on: %s Error: %v", repo.Name, err))
 		return false
 	}
 
 	var success bool
 	if os.Getenv("GHORG_BACKUP") == "true" {
-		*action = "updating remote"
-		success = rp.handleBackupMode(repo)
+		res.Action = reportActionUpdateRemote
+		success = rp.handleBackupMode(repo, res)
 	} else if os.Getenv("GHORG_NO_CLEAN") == "true" {
-		*action = "fetching"
-		success = rp.handleNoCleanMode(repo)
+		res.Action = reportActionFetch
+		success = rp.handleNoCleanMode(repo, res)
 	} else {
 		// Standard pull mode
-		success = rp.handleStandardPull(repo)
+		success = rp.handleStandardPull(repo, res)
 	}
 
 	if success && os.Getenv("GHORG_FETCH_GIT_LFS") == "true" {
 		err = rp.git.LfsFetchAll(*repo)
 		if err != nil {
-			rp.addError(fmt.Sprintf("Problem trying to fetch Git LFS: %s Error: %v", repo.URL, err))
+			rp.addError(res, fmt.Sprintf("Problem trying to fetch Git LFS: %s Error: %v", repo.URL, err))
 			success = false
 		}
 	}
@@ -411,7 +417,7 @@ func (rp *RepositoryProcessor) handleExistingRepository(repo *scm.Repo, action *
 	// Always reset origin to remove credentials, even if processing failed
 	err = rp.git.SetOrigin(*repo)
 	if err != nil {
-		rp.addError(fmt.Sprintf("Problem resetting remote: %s Error: %v", repo.Name, err))
+		rp.addError(res, fmt.Sprintf("Problem resetting remote: %s Error: %v", repo.Name, err))
 		success = false
 	}
 
@@ -420,7 +426,7 @@ func (rp *RepositoryProcessor) handleExistingRepository(repo *scm.Repo, action *
 	if shouldRestoreBranch {
 		err = rp.git.CheckoutBranch(*repo, originalBranch)
 		if err != nil {
-			rp.addInfo(fmt.Sprintf("Could not restore branch %s on %s: %v", originalBranch, repo.Name, err))
+			rp.addInfo(res, fmt.Sprintf("Could not restore branch %s on %s: %v", originalBranch, repo.Name, err))
 		}
 	}
 
@@ -436,19 +442,19 @@ func (rp *RepositoryProcessor) handleExistingRepository(repo *scm.Repo, action *
 }
 
 // handleNewRepository processes repositories that don't exist locally
-func (rp *RepositoryProcessor) handleNewRepository(repo *scm.Repo, action *string) bool {
-	*action = "cloning"
+func (rp *RepositoryProcessor) handleNewRepository(repo *scm.Repo, res *RepoResult) bool {
+	res.Action = reportActionClone
 
 	err := rp.git.Clone(*repo)
 
 	// Handle wiki clone attempts that might fail
 	if err != nil && repo.IsWiki {
-		rp.addInfo(fmt.Sprintf("Wiki may be enabled but there was no content to clone: %s Error: %v", repo.URL, err))
+		rp.addInfo(res, fmt.Sprintf("Wiki may be enabled but there was no content to clone: %s Error: %v", repo.URL, err))
 		return false
 	}
 
 	if err != nil {
-		rp.addError(fmt.Sprintf("Problem trying to clone: %s Error: %v", repo.URL, err))
+		rp.addError(res, fmt.Sprintf("Problem trying to clone: %s Error: %v", repo.URL, err))
 		return false
 	}
 
@@ -456,7 +462,7 @@ func (rp *RepositoryProcessor) handleNewRepository(repo *scm.Repo, action *strin
 	if os.Getenv("GHORG_BRANCH") != "" {
 		err := rp.git.Checkout(*repo)
 		if err != nil {
-			rp.addInfo(fmt.Sprintf("Could not checkout out %s, branch may not exist or may not have any contents/commits, no changes to: %s Error: %v", repo.CloneBranch, repo.URL, err))
+			rp.addInfo(res, fmt.Sprintf("Could not checkout out %s, branch may not exist or may not have any contents/commits, no changes to: %s Error: %v", repo.CloneBranch, repo.URL, err))
 			return false
 		}
 	}
@@ -468,7 +474,7 @@ func (rp *RepositoryProcessor) handleNewRepository(repo *scm.Repo, action *strin
 	// Set origin to remove credentials from URL
 	err = rp.git.SetOrigin(*repo)
 	if err != nil {
-		rp.addError(fmt.Sprintf("Problem trying to set remote: %s Error: %v", repo.URL, err))
+		rp.addError(res, fmt.Sprintf("Problem trying to set remote: %s Error: %v", repo.URL, err))
 		return false
 	}
 
@@ -477,7 +483,7 @@ func (rp *RepositoryProcessor) handleNewRepository(repo *scm.Repo, action *strin
 		// Temporarily restore credentials for fetch-all to work with private repos
 		err = rp.git.SetOriginWithCredentials(*repo)
 		if err != nil {
-			rp.addError(fmt.Sprintf("Problem trying to set remote with credentials: %s Error: %v", repo.URL, err))
+			rp.addError(res, fmt.Sprintf("Problem trying to set remote with credentials: %s Error: %v", repo.URL, err))
 			return false
 		}
 
@@ -487,13 +493,13 @@ func (rp *RepositoryProcessor) handleNewRepository(repo *scm.Repo, action *strin
 		// Always strip credentials again for security, even if fetch failed
 		err = rp.git.SetOrigin(*repo)
 		if err != nil {
-			rp.addError(fmt.Sprintf("Problem trying to reset remote after fetch: %s Error: %v", repo.URL, err))
+			rp.addError(res, fmt.Sprintf("Problem trying to reset remote after fetch: %s Error: %v", repo.URL, err))
 			return false
 		}
 
 		// Report fetch error if it occurred
 		if fetchErr != nil {
-			rp.addError(fmt.Sprintf("Could not fetch remotes: %s Error: %v", repo.URL, fetchErr))
+			rp.addError(res, fmt.Sprintf("Could not fetch remotes: %s Error: %v", repo.URL, fetchErr))
 			return false
 		}
 	}
@@ -502,7 +508,7 @@ func (rp *RepositoryProcessor) handleNewRepository(repo *scm.Repo, action *strin
 		// Temporarily restore credentials so LFS can authenticate against the LFS endpoint for private repos
 		err = rp.git.SetOriginWithCredentials(*repo)
 		if err != nil {
-			rp.addError(fmt.Sprintf("Problem trying to set remote with credentials: %s Error: %v", repo.URL, err))
+			rp.addError(res, fmt.Sprintf("Problem trying to set remote with credentials: %s Error: %v", repo.URL, err))
 			return false
 		}
 
@@ -511,12 +517,12 @@ func (rp *RepositoryProcessor) handleNewRepository(repo *scm.Repo, action *strin
 		// Always strip credentials again for security, even if the LFS fetch failed
 		err = rp.git.SetOrigin(*repo)
 		if err != nil {
-			rp.addError(fmt.Sprintf("Problem trying to reset remote after fetching Git LFS: %s Error: %v", repo.URL, err))
+			rp.addError(res, fmt.Sprintf("Problem trying to reset remote after fetching Git LFS: %s Error: %v", repo.URL, err))
 			return false
 		}
 
 		if lfsErr != nil {
-			rp.addError(fmt.Sprintf("Problem trying to fetch Git LFS: %s Error: %v", repo.URL, lfsErr))
+			rp.addError(res, fmt.Sprintf("Problem trying to fetch Git LFS: %s Error: %v", repo.URL, lfsErr))
 			return false
 		}
 	}
@@ -525,16 +531,16 @@ func (rp *RepositoryProcessor) handleNewRepository(repo *scm.Repo, action *strin
 }
 
 // handleBackupMode processes repositories in backup mode
-func (rp *RepositoryProcessor) handleBackupMode(repo *scm.Repo) bool {
+func (rp *RepositoryProcessor) handleBackupMode(repo *scm.Repo, res *RepoResult) bool {
 	err := rp.git.UpdateRemote(*repo)
 
 	if err != nil && repo.IsWiki {
-		rp.addInfo(fmt.Sprintf("Wiki may be enabled but there was no content to clone on: %s Error: %v", repo.URL, err))
+		rp.addInfo(res, fmt.Sprintf("Wiki may be enabled but there was no content to clone on: %s Error: %v", repo.URL, err))
 		return false
 	}
 
 	if err != nil {
-		rp.addError(fmt.Sprintf("Could not update remotes: %s Error: %v", repo.URL, err))
+		rp.addError(res, fmt.Sprintf("Could not update remotes: %s Error: %v", repo.URL, err))
 		return false
 	}
 
@@ -546,13 +552,13 @@ func (rp *RepositoryProcessor) handleBackupMode(repo *scm.Repo) bool {
 }
 
 // handleNoCleanMode processes repositories in no-clean mode
-func (rp *RepositoryProcessor) handleNoCleanMode(repo *scm.Repo) bool {
+func (rp *RepositoryProcessor) handleNoCleanMode(repo *scm.Repo, res *RepoResult) bool {
 	// Fetch all if enabled
 	if os.Getenv("GHORG_FETCH_ALL") == "true" {
 		// Temporarily restore credentials for fetch-all to work with private repos
 		err := rp.git.SetOriginWithCredentials(*repo)
 		if err != nil {
-			rp.addError(fmt.Sprintf("Problem trying to set remote with credentials: %s Error: %v", repo.URL, err))
+			rp.addError(res, fmt.Sprintf("Problem trying to set remote with credentials: %s Error: %v", repo.URL, err))
 			return false
 		}
 
@@ -562,17 +568,17 @@ func (rp *RepositoryProcessor) handleNoCleanMode(repo *scm.Repo) bool {
 		// Always strip credentials again for security, even if fetch failed
 		err = rp.git.SetOrigin(*repo)
 		if err != nil {
-			rp.addError(fmt.Sprintf("Problem trying to reset remote after fetch: %s Error: %v", repo.URL, err))
+			rp.addError(res, fmt.Sprintf("Problem trying to reset remote after fetch: %s Error: %v", repo.URL, err))
 			return false
 		}
 
 		if fetchErr != nil && repo.IsWiki {
-			rp.addInfo(fmt.Sprintf("Wiki may be enabled but there was no content to clone on: %s Error: %v", repo.URL, fetchErr))
+			rp.addInfo(res, fmt.Sprintf("Wiki may be enabled but there was no content to clone on: %s Error: %v", repo.URL, fetchErr))
 			return false
 		}
 
 		if fetchErr != nil {
-			rp.addError(fmt.Sprintf("Could not fetch remotes: %s Error: %v", repo.URL, fetchErr))
+			rp.addError(res, fmt.Sprintf("Could not fetch remotes: %s Error: %v", repo.URL, fetchErr))
 			return false
 		}
 	}
@@ -581,13 +587,13 @@ func (rp *RepositoryProcessor) handleNoCleanMode(repo *scm.Repo) bool {
 }
 
 // handleStandardPull processes repositories in standard pull mode
-func (rp *RepositoryProcessor) handleStandardPull(repo *scm.Repo) bool {
+func (rp *RepositoryProcessor) handleStandardPull(repo *scm.Repo, res *RepoResult) bool {
 	// Fetch all if enabled
 	if os.Getenv("GHORG_FETCH_ALL") == "true" {
 		// Temporarily restore credentials for fetch-all to work with private repos
 		err := rp.git.SetOriginWithCredentials(*repo)
 		if err != nil {
-			rp.addError(fmt.Sprintf("Problem trying to set remote with credentials: %s Error: %v", repo.URL, err))
+			rp.addError(res, fmt.Sprintf("Problem trying to set remote with credentials: %s Error: %v", repo.URL, err))
 			return false
 		}
 
@@ -597,13 +603,13 @@ func (rp *RepositoryProcessor) handleStandardPull(repo *scm.Repo) bool {
 		// Always strip credentials again for security, even if fetch failed
 		err = rp.git.SetOrigin(*repo)
 		if err != nil {
-			rp.addError(fmt.Sprintf("Problem trying to reset remote after fetch: %s Error: %v", repo.URL, err))
+			rp.addError(res, fmt.Sprintf("Problem trying to reset remote after fetch: %s Error: %v", repo.URL, err))
 			return false
 		}
 
 		// Report fetch error if it occurred
 		if fetchErr != nil {
-			rp.addError(fmt.Sprintf("Could not fetch remotes: %s Error: %v", repo.URL, fetchErr))
+			rp.addError(res, fmt.Sprintf("Could not fetch remotes: %s Error: %v", repo.URL, fetchErr))
 			return false
 		}
 	}
@@ -618,14 +624,14 @@ func (rp *RepositoryProcessor) handleStandardPull(repo *scm.Repo) bool {
 		if errRetry != nil {
 			hasRemoteHeads, errHasRemoteHeads := rp.git.HasRemoteHeads(*repo)
 			if errHasRemoteHeads != nil {
-				rp.addError(fmt.Sprintf("Could not checkout %s, branch may not exist or may not have any contents/commits, no changes made on: %s Errors: %v %v", repo.CloneBranch, repo.URL, errRetry, errHasRemoteHeads))
+				rp.addError(res, fmt.Sprintf("Could not checkout %s, branch may not exist or may not have any contents/commits, no changes made on: %s Errors: %v %v", repo.CloneBranch, repo.URL, errRetry, errHasRemoteHeads))
 				return false
 			}
 			if hasRemoteHeads {
-				rp.addError(fmt.Sprintf("Could not checkout %s, branch may not exist or may not have any contents/commits, no changes made on: %s Error: %v", repo.CloneBranch, repo.URL, errRetry))
+				rp.addError(res, fmt.Sprintf("Could not checkout %s, branch may not exist or may not have any contents/commits, no changes made on: %s Error: %v", repo.CloneBranch, repo.URL, errRetry))
 				return false
 			} else {
-				rp.addInfo(fmt.Sprintf("Could not checkout %s due to repository being empty, no changes made on: %s", repo.CloneBranch, repo.URL))
+				rp.addInfo(res, fmt.Sprintf("Could not checkout %s due to repository being empty, no changes made on: %s", repo.CloneBranch, repo.URL))
 				return false
 			}
 		}
@@ -634,35 +640,35 @@ func (rp *RepositoryProcessor) handleStandardPull(repo *scm.Repo) bool {
 	// Get pre-pull commit count
 	count, err := rp.git.RepoCommitCount(*repo)
 	if err != nil {
-		rp.addInfo(fmt.Sprintf("Problem trying to get pre pull commit count for on repo: %s", repo.URL))
+		rp.addInfo(res, fmt.Sprintf("Problem trying to get pre pull commit count for on repo: %s", repo.URL))
 	}
 	repo.Commits.CountPrePull = count
 
 	// Clean
 	err = rp.git.Clean(*repo)
 	if err != nil {
-		rp.addError(fmt.Sprintf("Problem running git clean: %s Error: %v", repo.URL, err))
+		rp.addError(res, fmt.Sprintf("Problem running git clean: %s Error: %v", repo.URL, err))
 		return false
 	}
 
 	// Reset
 	err = rp.git.Reset(*repo)
 	if err != nil {
-		rp.addError(fmt.Sprintf("Problem resetting branch: %s for: %s Error: %v", repo.CloneBranch, repo.URL, err))
+		rp.addError(res, fmt.Sprintf("Problem resetting branch: %s for: %s Error: %v", repo.CloneBranch, repo.URL, err))
 		return false
 	}
 
 	// Pull
 	err = rp.git.Pull(*repo)
 	if err != nil {
-		rp.addError(fmt.Sprintf("Problem trying to pull branch: %v for: %s Error: %v", repo.CloneBranch, repo.URL, err))
+		rp.addError(res, fmt.Sprintf("Problem trying to pull branch: %v for: %s Error: %v", repo.CloneBranch, repo.URL, err))
 		return false
 	}
 
 	// Get post-pull commit count
 	count, err = rp.git.RepoCommitCount(*repo)
 	if err != nil {
-		rp.addInfo(fmt.Sprintf("Problem trying to get post pull commit count for on repo: %s", repo.URL))
+		rp.addInfo(res, fmt.Sprintf("Problem trying to get post pull commit count for on repo: %s", repo.URL))
 	}
 
 	repo.Commits.CountPostPull = count
@@ -675,17 +681,47 @@ func (rp *RepositoryProcessor) handleStandardPull(repo *scm.Repo) bool {
 	return true
 }
 
-// addError adds an error to the stats in a thread-safe manner
-func (rp *RepositoryProcessor) addError(msg string) {
+// addError adds an error to the stats in a thread-safe manner, and to res, the result of the repo it is about.
+// res is only used by the goroutine processing that repo, so it needs no lock.
+func (rp *RepositoryProcessor) addError(res *RepoResult, msg string) {
+	if res != nil {
+		res.Errors = append(res.Errors, msg)
+	}
 	rp.mutex.Lock()
 	rp.stats.CloneErrors = append(rp.stats.CloneErrors, msg)
 	rp.mutex.Unlock()
 }
 
-// addInfo adds an info message to the stats in a thread-safe manner
-func (rp *RepositoryProcessor) addInfo(msg string) {
+// addInfo adds an info message to the stats in a thread-safe manner, and to res, the result of the repo it is about
+func (rp *RepositoryProcessor) addInfo(res *RepoResult, msg string) {
+	if res != nil {
+		res.Infos = append(res.Infos, msg)
+	}
 	rp.mutex.Lock()
 	rp.stats.CloneInfos = append(rp.stats.CloneInfos, msg)
+	rp.mutex.Unlock()
+}
+
+// addResult records the result of a repo once it is processed. A repo that was not processed is failed
+// when it has an error, else skipped, such as an empty wiki or a repo --protect-local kept.
+func (rp *RepositoryProcessor) addResult(repo *scm.Repo, res *RepoResult, success bool) {
+	res.Name = repo.Name
+	res.Type = reportRepoType(*repo)
+	res.URL = repo.URL
+	res.Path = repo.HostPath
+	res.Branch = repo.CloneBranch
+	res.NewCommits = repo.Commits.CountDiff
+	switch {
+	case success:
+		res.Status = reportStatusSuccess
+	case len(res.Errors) > 0:
+		res.Status = reportStatusFailed
+	default:
+		res.Status = reportStatusSkipped
+	}
+
+	rp.mutex.Lock()
+	rp.results = append(rp.results, *res)
 	rp.mutex.Unlock()
 }
 
@@ -719,6 +755,14 @@ func (rp *RepositoryProcessor) GetStats() CloneStats {
 		CloneInfos:           append([]string(nil), rp.stats.CloneInfos...),
 		CloneErrors:          append([]string(nil), rp.stats.CloneErrors...),
 	}
+}
+
+// GetResults returns the result of every repository processed, for the GHORG_REPORT_FILE
+func (rp *RepositoryProcessor) GetResults() []RepoResult {
+	rp.mutex.RLock()
+	defer rp.mutex.RUnlock()
+	// Return a copy to prevent external modifications
+	return append([]RepoResult(nil), rp.results...)
 }
 
 // GetUntouchedRepos returns the list of untouched repositories
