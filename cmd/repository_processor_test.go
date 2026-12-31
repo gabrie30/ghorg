@@ -2,8 +2,13 @@ package cmd
 
 import (
 	"errors"
+	"net/http"
+	"net/http/cgi"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/gabrie30/ghorg/git"
@@ -1646,5 +1651,119 @@ func TestRepositoryProcessor_ProtectLocal_NoRestoreWhenDisabled(t *testing.T) {
 	// CheckoutBranch should NOT have been called (protect-local is disabled)
 	if mockGit.checkoutBranchCalled {
 		t.Error("Expected CheckoutBranch NOT to be called when protect-local is disabled")
+	}
+}
+
+// newPrivateRemote serves the fixture's origin over HTTP and refuses requests without a token. It returns the clone
+// URL without and with the token.
+func newPrivateRemote(t *testing.T, f *pullFixture) (string, string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("git http-backend is not run as CGI on Windows")
+	}
+	t.Setenv("GIT_TERMINAL_PROMPT", "0")
+	t.Setenv("GIT_ASKPASS", "")
+	t.Setenv("SSH_ASKPASS", "")
+
+	backend := &cgi.Handler{
+		Path: filepath.Join(mustGit(t, f.base, "--exec-path"), "git-http-backend"),
+		Env:  []string{"GIT_PROJECT_ROOT=" + f.base, "GIT_HTTP_EXPORT_ALL=1"},
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, token, _ := r.BasicAuth(); token != "fake-token" {
+			w.Header().Set("WWW-Authenticate", `Basic realm="test"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		backend.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+
+	url := server.URL + "/origin.git"
+	return url, strings.Replace(url, "http://", "http://user:fake-token@", 1)
+}
+
+// lfsOriginGit records the origin URL that Git LFS would fetch from, since git-lfs may not be installed.
+type lfsOriginGit struct {
+	git.GitClient
+	t      *testing.T
+	origin string
+}
+
+func (g *lfsOriginGit) LfsFetchAll(repo scm.Repo) error {
+	g.origin = mustGit(g.t, repo.HostPath, "remote", "get-url", "origin")
+	return nil
+}
+
+func TestRepositoryProcessor_FetchAllKeepsCredentialsForUpdate(t *testing.T) {
+	for _, tc := range []struct {
+		name, noClean, branch string
+	}{
+		{"pull", "false", "main"},
+		{"pull missing branch", "false", "does-not-exist"},
+		{"no clean", "true", "main"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			defer UnsetEnv("GHORG_")()
+			t.Setenv("GHORG_FETCH_ALL", "true")
+			t.Setenv("GHORG_FETCH_GIT_LFS", "true")
+			t.Setenv("GHORG_NO_CLEAN", tc.noClean)
+
+			f := newPullFixture(t)
+			url, cloneURL := newPrivateRemote(t, f)
+			mustGit(t, f.work, "remote", "set-url", "origin", url)
+			f.pushUpstream("main", "update.txt")
+
+			gitter := &lfsOriginGit{t: t}
+			processor := NewRepositoryProcessor(gitter)
+			repo := scm.Repo{Name: "work", HostPath: f.work, URL: url, CloneURL: cloneURL, CloneBranch: tc.branch}
+			success := processor.handleExistingRepository(&repo, &RepoResult{})
+
+			if got := mustGit(t, f.work, "remote", "get-url", "origin"); got != url {
+				t.Errorf("got origin %q after the update, want %q", got, url)
+			}
+			if tc.branch != "main" {
+				// Listing the remote heads needs credentials, without them git exits 128
+				if success || len(processor.stats.CloneErrors) != 1 || strings.Contains(processor.stats.CloneErrors[0], "128") {
+					t.Fatalf("want one error about the missing branch, got success %v, errors %q", success, processor.stats.CloneErrors)
+				}
+				return
+			}
+			if !success {
+				t.Fatalf("update failed: %q", processor.stats.CloneErrors)
+			}
+			if gitter.origin != cloneURL {
+				t.Errorf("got origin %q during the Git LFS fetch, want %q", gitter.origin, cloneURL)
+			}
+			if f.workRef("origin/main") != f.originRef("main") {
+				t.Error("the new commit was not fetched")
+			}
+			if tc.noClean != "true" && f.workRef("main") != f.originRef("main") {
+				t.Error("main was not updated to origin")
+			}
+		})
+	}
+}
+
+func TestRepositoryProcessor_FetchAllFailureRemovesCredentials(t *testing.T) {
+	for _, noClean := range []string{"false", "true"} {
+		t.Run("no clean "+noClean, func(t *testing.T) {
+			defer UnsetEnv("GHORG_")()
+			t.Setenv("GHORG_FETCH_ALL", "true")
+			t.Setenv("GHORG_NO_CLEAN", noClean)
+
+			f := newPullFixture(t)
+			url, cloneURL := newPrivateRemote(t, f)
+			cloneURL = strings.Replace(cloneURL, "fake-token", "wrong-token", 1)
+			processor := NewRepositoryProcessor(git.NewGit())
+			repo := scm.Repo{Name: "work", HostPath: f.work, URL: url, CloneURL: cloneURL, CloneBranch: "main"}
+
+			if processor.handleExistingRepository(&repo, &RepoResult{}) {
+				t.Fatal("expected the fetch to be refused")
+			}
+			if got := mustGit(t, f.work, "remote", "get-url", "origin"); got != url {
+				t.Errorf("got origin %q after a failed fetch, want %q", got, url)
+			}
+		})
 	}
 }
