@@ -240,6 +240,7 @@ func (c Github) filter(allRepos []*github.Repository) []Repo {
 // Their Path is then owner/name, so two starred repos with the same name get different folders.
 func (c Github) filterRepos(allRepos []*github.Repository, starred bool) []Repo {
 	var repoData []Repo
+	var owners []string // owner of each repo in repoData
 
 	for _, ghRepo := range allRepos {
 
@@ -324,9 +325,36 @@ func (c Github) filterRepos(allRepos []*github.Repository, starred bool) []Repo 
 			wiki.SCMData = r.SCMData
 			repoData = append(repoData, wiki)
 		}
+
+		for len(owners) < len(repoData) {
+			owners = append(owners, ghRepo.GetOwner().GetLogin())
+		}
 	}
 
+	if !starred {
+		addOwnerToSharedNames(repoData, owners)
+	}
 	return repoData
+}
+
+// addOwnerToSharedNames changes the Path of repos, and their wikis, to owner/name when another owner has a repo with
+// the same name. A user clone with --github-user-option=all or member can list repos from several owners.
+func addOwnerToSharedNames(repos []Repo, owners []string) {
+	firstOwner := make(map[string]string)
+	shared := make(map[string]bool)
+	for i, repo := range repos {
+		if owner, ok := firstOwner[repo.Name]; !ok {
+			firstOwner[repo.Name] = owners[i]
+		} else if owner != owners[i] {
+			shared[repo.Name] = true
+		}
+	}
+
+	for i := range repos {
+		if shared[repos[i].Name] && owners[i] != "" {
+			repos[i].Path = owners[i] + "/" + repos[i].Path
+		}
+	}
 }
 
 // GetUserGists gets all gists for a GitHub user

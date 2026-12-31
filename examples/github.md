@@ -74,7 +74,7 @@ $HOME/ghorg
     ghorg clone <github_username> --clone-type=user
     ```
 
-    By default only repos the user **owns** are cloned. Use `--github-user-option` to widen the net to `all`, `member` (repos they contribute to), or `stars` (repositories the user has starred). Starred repos are cloned into `<github_username>_stars`, each in a folder named `<owner>_<repo>` because repos from different owners can share a name
+    By default only repos the user **owns** are cloned. Use `--github-user-option` to widen the net to `all`, `member` (repos they contribute to), or `stars` (repositories the user has starred). Starred repos are cloned into `<github_username>_stars`, each in a folder named `<owner>_<repo>` because repos from different owners can share a name. With `all` and `member`, only repos that share a name with another owner's repo get such a folder
 
     ```
     ghorg clone <github_username> --clone-type=user --github-user-option=all

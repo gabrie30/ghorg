@@ -148,6 +148,43 @@ func TestGetUserReposStarsKeepsOwnerInPath(t *testing.T) {
 	}
 }
 
+func TestGetUserReposAddsOwnerToSharedNames(t *testing.T) {
+	client, mux, _, teardown := setup()
+	defer teardown()
+
+	githubClient := Github{Client: client, perPage: 100}
+	for _, env := range []string{"GHORG_SKIP_ARCHIVED", "GHORG_SKIP_FORKS", "GHORG_TOPICS", "GHORG_GITHUB_FILTER_LANGUAGE", "GHORG_BRANCH", "GHORG_GITHUB_APP_PEM_PATH"} {
+		t.Setenv(env, "")
+	}
+	t.Setenv("GHORG_GITHUB_USER_OPTION", "all")
+	t.Setenv("GHORG_CLONE_PROTOCOL", "https")
+	t.Setenv("GHORG_CLONE_WIKI", "true")
+
+	mux.HandleFunc("/users/octocat/repos", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = fmt.Fprint(w, `[
+			{"name":"tools","owner":{"login":"alice","type":"User"},"has_wiki":true,"clone_url":"https://example.com/alice/tools.git"},
+			{"name":"docs","owner":{"login":"alice","type":"User"},"clone_url":"https://example.com/alice/docs.git"},
+			{"name":"docs","owner":{"login":"alice","type":"User"},"clone_url":"https://example.com/alice/docs.git"},
+			{"name":"tools","owner":{"login":"bob","type":"User"},"clone_url":"https://example.com/bob/tools.git"}
+		]`)
+	})
+
+	repos, err := githubClient.GetUserRepos("octocat")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []string{"alice/tools", "alice/tools.wiki", "docs", "docs", "bob/tools"}
+	if len(repos) != len(want) {
+		t.Fatalf("got %d repos, want %d: %+v", len(repos), len(want), repos)
+	}
+	for i, repo := range repos {
+		if repo.Path != want[i] {
+			t.Errorf("repo %d: got Path %q, want %q", i, repo.Path, want[i])
+		}
+	}
+}
+
 func TestGetOrgRepos(t *testing.T) {
 	client, mux, _, teardown := setup()
 

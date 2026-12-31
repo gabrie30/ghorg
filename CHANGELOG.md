@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 ### Deprecated
 ### Removed
 ### Fixed
+- Repos from different owners that share a name being cloned into the same folder with `--github-user-option=all` or `member`, and with Bitbucket Server user clones. Each of them now gets a folder named `<owner>_<repo>` (`<owner>/<repo>` with `--preserve-dir`); other folder names don't change
 ### Security
 
 ## [1.11.21] - 12/31/2026
