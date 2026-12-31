@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 - `--protect-local` discarding uncommitted changes and untracked files when `GHORG_DEBUG` is set; a clone that cannot be checked for local changes is now skipped. `--fetch-git-lfs`, `--prune-untouched` and the new commits count also work with `GHORG_DEBUG` set
 - GitLab groups with more than 10,000 projects, and instances with more than 10,000 top level groups, now return all of them; only the first 100 were found, and `--prune` deleted the clones of the others
 - `--github-user-gists` failing to update a gist whose default branch is not `master`; thanks @ksuvar
+- `--prune` without `--prune-no-confirm` panicking with `panic: EOF` when no answer could be read, as with `ghorg reclone`, cron, or stdin redirected from `/dev/null`. The prompt now defaults to no and prints a message suggesting `--prune-no-confirm`; thanks @baimocn
 ### Security
 - Release archives now have GitHub build provenance attestations, see SECURITY.md to verify a download with `gh attestation verify`
 - Gitea and Codeberg private and internal repos cloned over https no longer keep the token in the `origin` remote in `.git/config`, or print it in messages such as `Success cloning` and `--dry-run` output. Running ghorg again resets the remote of clones it updates. Rotate tokens used with earlier versions if those clones or logs were shared
