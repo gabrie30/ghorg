@@ -134,7 +134,7 @@ func TestGetUserReposStarsKeepsOwnerInPath(t *testing.T) {
 			t.Errorf("repo %d: got Path=%q IsWiki=%v IsGitHubStar=%v, want Path=%q IsWiki=%v IsGitHubStar=true", i, r.Path, r.IsWiki, r.IsGitHubStar, w.path, w.isWiki)
 		}
 		// Name stays the repo name, --match-regex and --match-prefix match it
-		if !r.IsWiki && r.Name != "dotfiles" {
+		if r.Name != "dotfiles" {
 			t.Errorf("repo %d: got Name=%q, want dotfiles", i, r.Name)
 		}
 	}

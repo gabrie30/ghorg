@@ -28,7 +28,7 @@ for repo in repos:
         continue
 
     # Mutation example: clone the gh-pages branch for the docs repo.
-    if repo["name"] == "docs":
+    if repo["name"] == "docs" and not repo["is_wiki"]:
         repo["clone_branch"] = "gh-pages"
 
     kept.append(repo)
