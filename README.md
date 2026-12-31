@@ -441,7 +441,7 @@ ghorg reclone kubernetes-sig-staging kubernetes-sig
 
 ```
 # To view all your reclone commands
-# NOTE: This command prints tokens to stdout
+# NOTE: since 1.11.20, -t/--token values are masked, unless the flag itself is quoted ("--token=X")
 ghorg reclone --list
 ```
 
