@@ -443,7 +443,7 @@ ghorg reclone kubernetes-sig-staging kubernetes-sig
 
 ```
 # To view all your reclone commands
-# NOTE: since 1.11.20, -t/--token values are masked, unless the flag itself is quoted ("--token=X")
+# NOTE: since 1.11.21, -t/--token values are masked, unless the flag itself is quoted ("--token=X")
 ghorg reclone --list
 ```
 
@@ -619,7 +619,7 @@ The report always describes the last run. It is replaced on every run, and remov
 
 ```json
 {
-  "ghorg_version": "v1.11.20",
+  "ghorg_version": "v1.11.21",
   "started_at": "2026-12-31T09:30:33-08:00",
   "finished_at": "2026-12-31T09:30:43-08:00",
   "scm_type": "github",

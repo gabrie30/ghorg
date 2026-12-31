@@ -6,7 +6,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const ghorgVersion = "v1.11.20"
+const ghorgVersion = "v1.11.21"
 
 var versionCmd = &cobra.Command{
 	Use:   "version",

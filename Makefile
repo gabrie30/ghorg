@@ -24,9 +24,11 @@ lint-install:
 lint:
 		golangci-lint run ./...
 
+# Saves the CHANGELOG.md entry as a draft release, then tags cmd/version.go's version and pushes it.
+# See scripts/release.sh for details.
 .PHONY: release
 release:
-		goreleaser release
+		./scripts/release.sh
 
 
 .PHONY: examples

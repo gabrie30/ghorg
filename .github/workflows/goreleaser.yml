@@ -32,9 +32,20 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GHORG_GITHUB_TOKEN }}
+      # GoReleaser leaves the release as a draft (see .goreleaser.yml). Jobs with
+      # contents: read cannot see a draft, so they sign and attest these copies,
+      # which are the same files GoReleaser uploaded.
+      -
+        name: Stage release archives
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-archives
+          path: dist/ghorg_*.tar.gz
+          if-no-files-found: error
+          retention-days: 1
 
   # Keep this workflow path stable: consumers trust its signing identity.
-  # Signing is optional and cannot alter the release's existing assets.
+  # Signing is optional. The publish job publishes the release whether or not it succeeds.
   packslip:
     needs: goreleaser
     if: github.ref_type == 'tag'
@@ -47,12 +58,17 @@ jobs:
     outputs:
       bundle-ready: ${{ steps.sign.outcome == 'success' && steps.stage.outcome == 'success' }}
     steps:
+      - name: Download release archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-archives
+          path: dist
       - name: Sign release manifest
         id: sign
         continue-on-error: true
         uses: jdx/packslip@9d5b1c469ba90d26b6dbd0a0162e84a95da524d5 # v1.11.5
         with:
-          download: ghorg_*.tar.gz
+          artifacts: dist/ghorg_*.tar.gz
           bin: ghorg
           require: bin:git
           attest: false
@@ -70,26 +86,40 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  publish-packslip:
-    needs: packslip
-    if: needs.packslip.result == 'success' && needs.packslip.outputs.bundle-ready == 'true'
+  # Immutable releases lock a release's assets once it is published, so the signed
+  # manifest is attached to the draft first and the release is published last.
+  # A missing manifest never blocks publishing. The admin PAT publishes because a
+  # release published with GITHUB_TOKEN would not start docker-build-release.
+  publish:
+    needs: [goreleaser, packslip]
+    if: always() && github.ref_type == 'tag' && needs.goreleaser.result == 'success'
+    environment: actions
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 10
     permissions:
       contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ github.ref_name }}
     steps:
       - name: Download successful manifest
+        id: manifest
+        if: needs.packslip.outputs.bundle-ready == 'true'
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: packslip
           path: packslip
-      - name: Attach manifest to release
+      - name: Attach manifest to draft release
+        if: steps.manifest.outcome == 'success'
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
         run: gh release upload "$RELEASE_TAG" packslip/packslip.sigstore.json --clobber
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.GHORG_GITHUB_TOKEN }}
+        run: gh release edit "$RELEASE_TAG" --draft=false
 
   # Attest each release archive's build provenance for `gh attestation verify`.
   # Users pin this workflow path as the signer, so keep it stable. The job runs
@@ -106,11 +136,10 @@ jobs:
       attestations: write
     steps:
       - name: Download release archives
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: gh release download "$RELEASE_TAG" --pattern 'ghorg_*.tar.gz' --dir dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-archives
+          path: dist
       - name: Attest build provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -120,8 +149,9 @@ jobs:
   # unreleased CHANGELOG.md entry and bumping ghorgVersion in cmd/version.go.
   # Each update is skipped if the file is already at or past the next version.
   prepare-next-version:
-    needs: goreleaser
-    if: github.ref_type == 'tag'
+    needs: publish
+    # always() because publish runs after packslip, which is allowed to fail.
+    if: always() && github.ref_type == 'tag' && needs.publish.result == 'success'
     environment: actions
     runs-on: ubuntu-latest
     permissions:

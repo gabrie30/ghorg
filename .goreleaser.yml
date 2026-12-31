@@ -28,6 +28,13 @@ checksum:
   name_template: "checksums.txt"
 changelog:
   disable: true
+release:
+  # Immutable releases are enabled, so assets cannot be added once a release is published.
+  # make release saves the CHANGELOG.md entry as a draft titled with the tag (for example v1.2.3)
+  # and pushes the tag. GoReleaser uploads the assets to that draft and leaves it unpublished, so the goreleaser
+  # workflow can attach the signed packslip manifest before its publish job publishes it.
+  use_existing_draft: true
+  draft: true
 brews:
   - repository:
       owner: gabrie30

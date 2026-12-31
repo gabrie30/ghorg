@@ -3,7 +3,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
-## [1.11.20] - 12/31/2026
+## [1.11.21] - 12/31/2026
 ### Added
 - `--output-dir-archived` (`GHORG_OUTPUT_DIR_ARCHIVED`) clones archived repos into a `_ghorg_archive` folder inside the output directory. An existing clone is moved there when a repo is archived, and back when it is unarchived. `--skip-archived` takes precedence. With `--preserve-dir` the group's folders are kept inside `_ghorg_archive`. GitHub, GitLab, Gitea, and Codeberg only; thanks @tuandtb0801
 - `--scm=azuredevops` clones the Git repositories of an Azure DevOps organization, or of one project with `--clone-type=user` and `org/project`. Authentication is a personal access token (`GHORG_AZUREDEVOPS_TOKEN` or `--token`). See `ghorg examples azuredevops`; thanks @tuandtb0801
