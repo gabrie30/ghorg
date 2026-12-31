@@ -1378,7 +1378,7 @@ func pruneRepos(gitter git.Gitter, hostPaths []string) int {
 					log.Fatal(err)
 				}
 			} else {
-				colorlog.PrintError("Pruning cancelled by user.  No more prunes will be considered.")
+				colorlog.PrintError("Pruning cancelled.  No more prunes will be considered.")
 			}
 		}
 	}
@@ -1444,8 +1444,11 @@ func interactiveYesNoPrompt(prompt string) bool {
 	fmt.Print(strings.TrimSpace(prompt) + " (y/N) ")
 	s, err := reader.ReadString('\n')
 	if err != nil && strings.TrimSpace(s) == "" {
-		// Closed stdin (e.g. redirected from /dev/null) cannot answer;
-		// fall back to the default "no" instead of panicking.
+		// Closed stdin (e.g. redirected from /dev/null, or the clone that
+		// ghorg reclone starts) cannot answer, so fall back to the default
+		// "no" instead of panicking. The prompt has no trailing newline yet.
+		fmt.Println()
+		colorlog.PrintError("No input could be read from stdin, defaulting to no. Use --prune-no-confirm to prune in non-interactive runs such as reclone or cron.")
 		return false
 	}
 
