@@ -686,7 +686,8 @@ func hasRepoNameCollisions(repos []scm.Repo) (map[string]bool, bool) {
 	}
 
 	// GitLab subgroups and Azure DevOps projects can each hold a repo with the same name
-	if os.Getenv("GHORG_GITLAB_TOKEN") == "" && os.Getenv("GHORG_SCM_TYPE") != "azuredevops" {
+	scmType := os.Getenv("GHORG_SCM_TYPE")
+	if os.Getenv("GHORG_GITLAB_TOKEN") == "" && scmType != "gitlab" && scmType != "azuredevops" {
 		return repoNameWithCollisions, false
 	}
 
@@ -695,6 +696,7 @@ func hasRepoNameCollisions(repos []scm.Repo) (map[string]bool, bool) {
 	}
 
 	hasCollisions := false
+	firstWithFolder := make(map[string]scm.Repo)
 
 	for _, repo := range repos {
 
@@ -712,6 +714,19 @@ func hasRepoNameCollisions(repos []scm.Repo) (map[string]bool, bool) {
 			hasCollisions = true
 		} else {
 			repoNameWithCollisions[repo.Name] = false
+		}
+
+		// GitLab projects with different names can still share a folder, it is named after the last part of Path
+		if scmType != "gitlab" {
+			continue
+		}
+		folder := repo.Path[strings.LastIndex(repo.Path, "/")+1:]
+		if first, ok := firstWithFolder[folder]; !ok {
+			firstWithFolder[folder] = repo
+		} else if first.Path != repo.Path {
+			repoNameWithCollisions[first.Name] = true
+			repoNameWithCollisions[repo.Name] = true
+			hasCollisions = true
 		}
 	}
 

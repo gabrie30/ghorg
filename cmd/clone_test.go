@@ -2014,6 +2014,53 @@ func TestResolveHostPathsForUserReposFromManyOwners(t *testing.T) {
 	}
 }
 
+func TestResolveHostPathsForGitLabGroup(t *testing.T) {
+	originalOutputDir := outputDirAbsolutePath
+	defer func() { outputDirAbsolutePath = originalOutputDir }()
+	outputDirAbsolutePath = t.TempDir()
+
+	sameName := []scm.Repo{
+		{Name: "docs", Path: "/team-a/docs", URL: "https://gitlab.example.com/group/team-a/docs.git"},
+		{Name: "docs", Path: "/team-b/docs", URL: "https://gitlab.example.com/group/team-b/docs.git"},
+		{Name: "web", Path: "/team-a/web", URL: "https://gitlab.example.com/group/team-a/web.git"},
+	}
+	// The folder comes from the project path, not from the name
+	samePath := []scm.Repo{
+		{Name: "API Docs", Path: "/team-a/api-docs", URL: "https://gitlab.example.com/group/team-a/api-docs.git"},
+		{Name: "API Docs", Path: "/team-a/api-docs.wiki", URL: "https://gitlab.example.com/group/team-a/api-docs.wiki.git", IsWiki: true},
+		{Name: "api-docs", Path: "/team-b/api-docs", URL: "https://gitlab.example.com/group/team-b/api-docs.git"},
+		{Name: "web", Path: "/team-a/web", URL: "https://gitlab.example.com/group/team-a/web.git"},
+	}
+
+	tests := []struct {
+		name  string
+		env   map[string]string
+		repos []scm.Repo
+		want  []string
+	}{
+		{"same name", map[string]string{"GHORG_GITLAB_TOKEN": "token"}, sameName, []string{"_team-a_docs", "_team-b_docs", "web"}},
+		{"same name without a token", map[string]string{"GHORG_NO_TOKEN": "true"}, sameName, []string{"_team-a_docs", "_team-b_docs", "web"}},
+		{"same path, different names", map[string]string{"GHORG_GITLAB_TOKEN": "token"}, samePath, []string{"_team-a_api-docs", "_team-a_api-docs.wiki", "_team-b_api-docs", "web"}},
+		{"preserve dir", map[string]string{"GHORG_GITLAB_TOKEN": "token", "GHORG_PRESERVE_DIRECTORY_STRUCTURE": "true"}, samePath, []string{"team-a/api-docs", "team-a/api-docs.wiki", "team-b/api-docs", "team-a/web"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			defer UnsetEnv("GHORG_")()
+			_ = os.Setenv("GHORG_SCM_TYPE", "gitlab")
+			for key, value := range tt.env {
+				_ = os.Setenv(key, value)
+			}
+			for i, repo := range resolveHostPaths(tt.repos) {
+				want := filepath.Join(outputDirAbsolutePath, filepath.FromSlash(tt.want[i]))
+				if repo.HostPath != want {
+					t.Errorf("repo %d: got HostPath %q, want %q", i, repo.HostPath, want)
+				}
+			}
+		})
+	}
+}
+
 func TestStarredReposUseStarsOutputDir(t *testing.T) {
 	tests := []struct {
 		name string
