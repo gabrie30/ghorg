@@ -103,6 +103,38 @@ func TestServerPagination(t *testing.T) {
 	}
 }
 
+func TestServerSSHHostname(t *testing.T) {
+	t.Setenv("GHORG_CLONE_PROTOCOL", "ssh")
+
+	cases := []struct {
+		name, hostname, wantCloneURL string
+	}{
+		{"not set", "", "ssh://git@host:7999/proj/repo0.git"},
+		{"set", "my-bitbucket", "ssh://git@my-bitbucket:7999/proj/repo0.git"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(tt *testing.T) {
+			tt.Setenv("GHORG_SSH_HOSTNAME", tc.hostname)
+			var auth []string
+			srv := mockServerRepos(tt, 1, 25, 0, &auth)
+			defer srv.Close()
+
+			repos, err := newServerClient(srv.URL).getServerProjectRepos("PROJ")
+			if err != nil {
+				tt.Fatal(err)
+			}
+			assertUniqueRepos(tt, repos, 1)
+			if repos[0].CloneURL != tc.wantCloneURL {
+				tt.Errorf("expected clone url %s, got %s", tc.wantCloneURL, repos[0].CloneURL)
+			}
+			// URL is set as the remote of the clone and keeps the real host, like the other SCMs
+			if want := "ssh://git@host:7999/proj/repo0.git"; repos[0].URL != want {
+				tt.Errorf("expected url %s, got %s", want, repos[0].URL)
+			}
+		})
+	}
+}
+
 func TestServerPaginationNextPageStartIsFollowed(t *testing.T) {
 	t.Setenv("GHORG_CLONE_PROTOCOL", "ssh")
 	var starts []string
