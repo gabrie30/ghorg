@@ -9,11 +9,15 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 ### Deprecated
 ### Removed
 ### Fixed
-- Repos from different owners that share a name being cloned into the same folder with `--github-user-option=all` or `member`, and with Bitbucket Server user clones. Each of them now gets a folder named `<owner>_<repo>` (`<owner>/<repo>` with `--preserve-dir`); other folder names don't change
-- `GHORG_FETCH_ALL` removing the token from the remote before the rest of an update ran, so existing clones of private repos over HTTPS failed to pull or to fetch Git LFS
-- `--clone-snippets` panicking when GitLab can't be reached while listing a project's snippets; that project's snippets are now skipped with an error
-- `--ssh-hostname` (`GHORG_SSH_HOSTNAME`) being ignored for Bitbucket Server clones
+- Repos from different owners that share a name being cloned into the same folder with `--github-user-option=all` or `member`, and with Bitbucket Server user clones. Each of them now gets a folder named `<owner>_<repo>` (`<owner>/<repo>` with `--preserve-dir`); other folder names don't change; thanks @zidankazi
+- `GHORG_FETCH_ALL` removing the token from the remote before the rest of an update ran, so existing clones of private repos over HTTPS failed to pull or to fetch Git LFS; thanks @zidankazi
+- `--clone-snippets` panicking when GitLab can't be reached while listing a project's snippets; that project's snippets are now skipped with an error; thanks @zidankazi
+- `--ssh-hostname` (`GHORG_SSH_HOSTNAME`) being ignored for Bitbucket Server clones; thanks @amdadulbari
 ### Security
+- Bump golang from 1.27.4-alpine to 1.27.5-alpine (#772)
+- Bump github/codeql-action from 4.39.5 to 4.39.7 in the github-actions group (#773)
+- Bump jdx/packslip from 1.11.5 to 1.13.0 in the github-actions group (#773)
+- Bump golangci/golangci-lint-action from 9 to 10 (#774)
 
 ## [1.11.21] - 12/31/2026
 ### Added
