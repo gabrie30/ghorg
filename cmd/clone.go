@@ -681,6 +681,10 @@ func hasRepoNameCollisions(repos []scm.Repo) (map[string]bool, bool) {
 
 	repoNameWithCollisions := make(map[string]bool)
 
+	if userCloneHasManyOwners() {
+		return ownerNameCollisions(repos)
+	}
+
 	// GitLab subgroups and Azure DevOps projects can each hold a repo with the same name
 	if os.Getenv("GHORG_GITLAB_TOKEN") == "" && os.Getenv("GHORG_SCM_TYPE") != "azuredevops" {
 		return repoNameWithCollisions, false
@@ -708,6 +712,54 @@ func hasRepoNameCollisions(repos []scm.Repo) (map[string]bool, bool) {
 			hasCollisions = true
 		} else {
 			repoNameWithCollisions[repo.Name] = false
+		}
+	}
+
+	return repoNameWithCollisions, hasCollisions
+}
+
+// userCloneHasManyOwners reports whether a user clone can list repos from several owners. Starred repos can too, but
+// their folders always include the owner, see initialRepoSlug.
+func userCloneHasManyOwners() bool {
+	if os.Getenv("GHORG_CLONE_TYPE") != "user" {
+		return false
+	}
+
+	switch os.Getenv("GHORG_SCM_TYPE") {
+	case "github":
+		option := os.Getenv("GHORG_GITHUB_USER_OPTION")
+		return option == "all" || option == "member"
+	case "bitbucket":
+		// Bitbucket Server lists every repo the user can see, Bitbucket Cloud only those of one workspace
+		return os.Getenv("GHORG_SCM_BASE_URL") != ""
+	}
+	return false
+}
+
+// ownerNameCollisions is hasRepoNameCollisions for repos from several owners. It compares the last part of Path, which
+// names the folder, because Bitbucket Server repos with different names can have the same slug.
+func ownerNameCollisions(repos []scm.Repo) (map[string]bool, bool) {
+	repoNameWithCollisions := make(map[string]bool)
+	hasCollisions := false
+
+	if os.Getenv("GHORG_PRESERVE_DIRECTORY_STRUCTURE") == "true" {
+		return repoNameWithCollisions, false
+	}
+
+	firstWithFolder := make(map[string]scm.Repo)
+	for _, repo := range repos {
+		if repo.IsWiki {
+			continue
+		}
+
+		folder := repo.Path[strings.LastIndex(repo.Path, "/")+1:]
+		first, ok := firstWithFolder[folder]
+		if !ok {
+			firstWithFolder[folder] = repo
+		} else if first.Path != repo.Path {
+			repoNameWithCollisions[first.Name] = true
+			repoNameWithCollisions[repo.Name] = true
+			hasCollisions = true
 		}
 	}
 

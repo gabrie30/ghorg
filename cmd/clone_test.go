@@ -1957,6 +1957,63 @@ func TestResolveHostPathsForStarredRepos(t *testing.T) {
 	}
 }
 
+func TestResolveHostPathsForUserReposFromManyOwners(t *testing.T) {
+	originalOutputDir := outputDirAbsolutePath
+	defer func() { outputDirAbsolutePath = originalOutputDir }()
+	outputDirAbsolutePath = t.TempDir()
+
+	githubRepos := []scm.Repo{
+		{Name: "tools", Path: "alice/tools", URL: "https://github.com/alice/tools.git"},
+		{Name: "tools", Path: "alice/tools.wiki", URL: "https://github.com/alice/tools.wiki.git", IsWiki: true},
+		{Name: "tools", Path: "bob/tools", URL: "git@github.com:bob/tools.git"},
+		{Name: "docs", Path: "docs", URL: "https://github.com/alice/docs.git"},
+	}
+	// GitHub can list a repo twice when the order changes between pages
+	listedTwice := []scm.Repo{
+		{Name: "docs", Path: "docs", URL: "https://github.com/alice/docs.git"},
+		{Name: "docs", Path: "docs", URL: "https://github.com/alice/docs.git"},
+	}
+	bitbucketRepos := []scm.Repo{
+		{Name: "My Tools", Path: "ALICE/my-tools", URL: "https://bitbucket.example.com/scm/alice/my-tools.git"},
+		{Name: "my-tools", Path: "BOB/my-tools", URL: "https://bitbucket.example.com/scm/bob/my-tools.git"},
+		{Name: "docs", Path: "ALICE/docs", URL: "https://bitbucket.example.com/scm/alice/docs.git"},
+	}
+
+	github := map[string]string{"GHORG_SCM_TYPE": "github", "GHORG_CLONE_TYPE": "user", "GHORG_GITHUB_USER_OPTION": "all"}
+	githubMember := map[string]string{"GHORG_SCM_TYPE": "github", "GHORG_CLONE_TYPE": "user", "GHORG_GITHUB_USER_OPTION": "member"}
+	bitbucket := map[string]string{"GHORG_SCM_TYPE": "bitbucket", "GHORG_CLONE_TYPE": "user", "GHORG_SCM_BASE_URL": "https://bitbucket.example.com"}
+
+	tests := []struct {
+		name        string
+		env         map[string]string
+		preserveDir string
+		repos       []scm.Repo
+		want        []string
+	}{
+		{"github all", github, "false", githubRepos, []string{"alice_tools", "alice_tools.wiki", "bob_tools", "docs"}},
+		{"github member", githubMember, "false", githubRepos, []string{"alice_tools", "alice_tools.wiki", "bob_tools", "docs"}},
+		{"github preserve dir", github, "true", githubRepos, []string{"alice/tools", "alice/tools.wiki", "bob/tools", "docs"}},
+		{"github repo listed twice", github, "false", listedTwice, []string{"docs", "docs"}},
+		{"bitbucket server", bitbucket, "false", bitbucketRepos, []string{"ALICE_my-tools", "BOB_my-tools", "docs"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			defer UnsetEnv("GHORG_")()
+			for key, value := range tt.env {
+				_ = os.Setenv(key, value)
+			}
+			_ = os.Setenv("GHORG_PRESERVE_DIRECTORY_STRUCTURE", tt.preserveDir)
+			for i, repo := range resolveHostPaths(tt.repos) {
+				want := filepath.Join(outputDirAbsolutePath, filepath.FromSlash(tt.want[i]))
+				if repo.HostPath != want {
+					t.Errorf("repo %d: got HostPath %q, want %q", i, repo.HostPath, want)
+				}
+			}
+		})
+	}
+}
+
 func TestStarredReposUseStarsOutputDir(t *testing.T) {
 	tests := []struct {
 		name string
