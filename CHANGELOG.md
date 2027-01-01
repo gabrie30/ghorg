@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 ### Removed
 ### Fixed
 - `GHORG_FETCH_ALL` removing the token from the remote before the rest of an update ran, so existing clones of private repos over HTTPS failed to pull or to fetch Git LFS
+- `--clone-snippets` panicking when GitLab can't be reached while listing a project's snippets; that project's snippets are now skipped with an error
 ### Security
 
 ## [1.11.21] - 12/31/2026
