@@ -325,7 +325,7 @@ func (c Bitbucket) filterServerRepos(repos []ServerRepository) []Repo {
 				// Processing clone link
 
 				if cloneProtocol == "ssh" && name == "ssh" {
-					r.CloneURL = href
+					r.CloneURL = ReplaceSSHHostname(href, os.Getenv("GHORG_SSH_HOSTNAME"))
 					cloneData = append(cloneData, r)
 					// Added SSH clone URL
 				} else if cloneProtocol == "https" && (name == "http" || name == "https") {
