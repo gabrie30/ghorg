@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 ### Deprecated
 ### Removed
 ### Fixed
+- GitLab projects from different subgroups being cloned into the same folder when they have the same path but different names, or when cloning with `--no-token`. They now get the same `<subgroup>_<repo>` folders as projects that share a name
 ### Security
 
 ## [1.11.22] - 1/1/27
