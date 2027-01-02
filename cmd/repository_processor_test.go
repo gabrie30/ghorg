@@ -34,6 +34,7 @@ type ExtendedMockGitClient struct {
 	currentBranch               string
 	checkoutBranchCalled        bool
 	checkoutBranchArg           string
+	setOriginCalls              int
 	cleanCalled                 bool
 	resetCalled                 bool
 }
@@ -65,6 +66,7 @@ func (g *ExtendedMockGitClient) Checkout(repo scm.Repo) error {
 }
 
 func (g *ExtendedMockGitClient) SetOrigin(repo scm.Repo) error {
+	g.setOriginCalls++
 	if g.shouldFailSetOrigin {
 		return errors.New("mock set origin error")
 	}
@@ -322,6 +324,42 @@ func TestRepositoryProcessor_ProcessRepository_CloneError(t *testing.T) {
 
 	if stats.CloneErrors[0] == "" {
 		t.Error("Expected error message to be set")
+	}
+}
+
+// A repo without the --branch branch is cloned and kept, so its origin must not keep the token
+func TestRepositoryProcessor_ProcessRepository_MissingBranchStripsCredentials(t *testing.T) {
+	defer UnsetEnv("GHORG_")()
+	t.Setenv("GHORG_BRANCH", "missing")
+
+	dir := t.TempDir()
+	outputDirAbsolutePath = dir
+
+	mockGit := NewExtendedMockGit()
+	mockGit.shouldFailCheckout = true
+	processor := NewRepositoryProcessor(mockGit)
+
+	repo := scm.Repo{
+		Name:        "test-repo",
+		URL:         "https://github.com/org/test-repo",
+		CloneURL:    "https://token@github.com/org/test-repo",
+		CloneBranch: "missing",
+	}
+	processor.ProcessRepository(&repo, make(map[string]bool), false, "test-repo", 0)
+
+	if mockGit.setOriginCalls != 1 {
+		t.Errorf("Expected origin to be set without credentials once, got %d calls", mockGit.setOriginCalls)
+	}
+
+	stats := processor.GetStats()
+	if stats.CloneCount != 0 {
+		t.Errorf("Expected clone count to be 0, got %d", stats.CloneCount)
+	}
+	if len(stats.CloneInfos) != 1 {
+		t.Errorf("Expected 1 clone info, got %d", len(stats.CloneInfos))
+	}
+	if len(stats.CloneErrors) != 0 {
+		t.Errorf("Expected no clone errors, got %v", stats.CloneErrors)
 	}
 }
 
